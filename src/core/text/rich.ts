@@ -1,0 +1,44 @@
+// The small markup that figure labels accept: *italic*, **bold**, ^superscript^
+// and ~subscript~. Anything unbalanced is shown as typed, so a stray asterisk or
+// a value such as "5*3" never disappears.
+
+export interface Run {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  script?: 'super' | 'sub';
+}
+
+// The asterisks must sit outside a word, so "2*3*4" stays a product.
+const MARKUP = /(?<![\w*])\*\*(?=\S)(.+?)(?<=\S)\*\*(?![\w*])|(?<![\w*])\*(?=\S)([^*]+?)(?<=\S)\*(?![\w*])|\^(?=\S)([^^\s]+?)\^|~(?=\S)([^~\s]+?)~/g;
+
+const cache = new Map<string, Run[]>();
+
+export function parseRich(text: string): Run[] {
+  if (!/[*^~]/.test(text)) return text ? [{ text }] : [];
+  const hit = cache.get(text);
+  if (hit) return hit;
+  const runs = parse(text, {});
+  if (cache.size > 5000) cache.clear();
+  cache.set(text, runs);
+  return runs;
+}
+
+function parse(text: string, inherited: Omit<Run, 'text'>): Run[] {
+  const runs: Run[] = [];
+  let from = 0;
+  for (const match of text.matchAll(MARKUP)) {
+    if (match.index > from) runs.push({ text: text.slice(from, match.index), ...inherited });
+    const [whole, bold, italic, sup, sub] = match;
+    if (bold !== undefined) runs.push(...parse(bold, { ...inherited, bold: true }));
+    else if (italic !== undefined) runs.push(...parse(italic, { ...inherited, italic: true }));
+    else if (sup !== undefined) runs.push({ ...inherited, text: sup, script: 'super' });
+    else if (sub !== undefined) runs.push({ ...inherited, text: sub, script: 'sub' });
+    from = match.index + whole.length;
+  }
+  if (from < text.length) runs.push({ text: text.slice(from), ...inherited });
+  return runs;
+}
+
+/** The label without its markup, for alt text, file names and statistics tables. */
+export const plainText = (text: string): string => parseRich(text).map((run) => run.text).join('');

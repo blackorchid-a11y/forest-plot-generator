@@ -3,6 +3,8 @@ node_modules/
 
 # Build output
 dist/
+out/
+gallery-output/
 releases/
 *.exe
 *.blockmap
