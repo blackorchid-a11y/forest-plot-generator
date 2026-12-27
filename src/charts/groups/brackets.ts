@@ -1,3 +1,5 @@
+import type { Obstacle } from '@charts/shared/room';
+
 // Finds room for significance brackets above the data. All heights are in
 // points above the start of the value axis; places along the group axis are in
 // points as well, so it works the same for upright and lying graphs.
@@ -18,13 +20,6 @@ export interface PlacedBracket {
   /** Height of the horizontal line. */
   height: number;
   labelAt: number;
-}
-
-/** Something brackets have to stay above. */
-export interface Obstacle {
-  from: number;
-  to: number;
-  height: number;
 }
 
 export interface BracketOptions {

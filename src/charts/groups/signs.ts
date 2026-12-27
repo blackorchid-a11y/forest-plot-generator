@@ -1,12 +1,13 @@
+import { insideLegend, type Obstacle } from '@charts/shared/room';
 import { isSignificant } from '@charts/shared/wording';
 import type { LayoutContext } from '@core/chart/contract';
 import type { Frame } from '@core/chart/frame';
-import { layoutLegend, type LegendEntry } from '@core/legend';
+import type { LegendEntry } from '@core/legend';
 import { line, text } from '@core/scene/build';
 import type { SceneNode } from '@core/scene/types';
 import { lineMetrics, measureText } from '@core/text/measure';
 import type { Comparison } from './analysis';
-import { type BracketRequest, type Obstacle, type PlacedBracket, stackBrackets } from './brackets';
+import { type BracketRequest, type PlacedBracket, stackBrackets } from './brackets';
 import type { CellResult, GroupsResult } from './compute';
 import { letters } from './letters';
 import type { Pen, Slot } from './marks';
@@ -185,17 +186,4 @@ export function makeSigns(result: GroupsResult, spec: GroupsSpec, ctx: LayoutCon
       return [`Only ${plan.shown.length} of ${wanted.length} comparisons fit in the figure, those with the smallest P values. The Results tab lists all.`];
     }
   };
-}
-
-/** The legend inside the plot is one more thing that brackets have to clear. */
-function insideLegend(frame: Frame, entries: LegendEntry[], ctx: LayoutContext, position: string, upright: boolean): Obstacle {
-  const size = layoutLegend(entries, frame.width * 0.6, ctx, { column: true });
-  if (!size.height) return { from: -1, to: -1, height: 0 };
-  const pad = ctx.sizes.body;
-  const { plot } = frame;
-  const span = upright ? size.width + pad : size.height + pad;
-  const [first, last] = upright ? [plot.x, plot.x + plot.width] : [plot.y, plot.y + plot.height];
-  const atStart = upright ? position.endsWith('left') : position.includes('top');
-  const highSide = upright ? position.includes('top') : position.endsWith('right');
-  return { from: atStart ? first : last - span, to: atStart ? first + span : last, height: highSide ? (upright ? plot.height : plot.width) : upright ? size.height + pad : size.width + pad };
 }

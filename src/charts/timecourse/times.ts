@@ -64,14 +64,35 @@ export function readTimes(names: readonly string[]): Course {
   return { times, unit: largest === null ? '' : UNITS[largest]!.name, numeric, measurable: new Set(times.map((t) => t.at)).size === times.length };
 }
 
-/** A time typed by the user, such as the start of a shaded period, as a place on the axis. */
+/** A time typed by the user, such as the start of a shaded period, in the unit of the course. */
 export function findTime(text: string, course: Course): number | null {
-  const wanted = text.trim().toLowerCase();
-  if (!wanted) return null;
-  const known = course.times.find((t) => t.name.trim().toLowerCase() === wanted);
-  if (known) return known.at;
+  if (!course.measurable) return null;
+  const known = placeOf(text, course);
+  if (known >= 0) return course.times[known]!.at;
   const parsed = parseTime(text);
-  if (!parsed || !course.measurable) return null;
+  if (!parsed) return null;
   const at = UNITS.findIndex((u) => u.name === course.unit);
   return parsed.unit === null || at < 0 ? parsed.value : (parsed.value * UNITS[parsed.unit]!.days) / UNITS[at]!.days;
+}
+
+/** The time with this name, or −1. */
+const placeOf = (text: string, { times }: Course): number =>
+  times.findIndex((t) => t.name.trim().toLowerCase() === text.trim().toLowerCase());
+
+/**
+ * Where a typed time stands on the axis: in the unit of the course when it is
+ * true to scale, else counted in times from 0. Null when it means nothing here.
+ */
+export function axisPlace(text: string, course: Course, even: boolean): number | null {
+  if (!even) return findTime(text, course);
+  const known = placeOf(text, course);
+  if (known >= 0) return known;
+  const at = findTime(text, course);
+  if (at === null) return null;
+  const { times } = course;
+  const next = times.findIndex((t) => t.at! >= at);
+  if (next < 0) return times.length - 0.5;
+  if (next === 0) return -0.5;
+  const before = times[next - 1]!.at!;
+  return next - 1 + (at - before) / (times[next]!.at! - before);
 }

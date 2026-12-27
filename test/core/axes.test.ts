@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { categorySize, rowsSize, xAxisOverhang } from '@core/axis/draw';
-import { resolveDomain } from '@core/axis/scale';
+import { categorySize, fittingTicks, rowsSize, xAxisOverhang } from '@core/axis/draw';
+import { makeScale, resolveDomain, tickLabels } from '@core/axis/scale';
 import type { LayoutContext } from '@core/chart/contract';
 import { layoutFrame } from '@core/chart/frame';
 import { layoutLegend, type LegendEntry } from '@core/legend';
@@ -41,6 +41,23 @@ describe('names on a category axis', () => {
     const first = texts(frame.front).find((t) => t.text === 'First')!;
     expect(first.x).toBeLessThan(frame.plot.x);
     expect(first.y).toBeCloseTo(frame.centres[0]!, -1);
+  });
+});
+
+describe('ticks at chosen places', () => {
+  const visits = (plain: boolean) => resolveDomain({ values: [0, 24], plain, padding: 0, toTicks: false, options: { ...options, ticks: [0, 0.5, 1, 2, 4, 8, 24] } });
+
+  it('are written as they are when asked', () => {
+    expect(tickLabels(visits(true))).toEqual(['0', '0.5', '1', '2', '4', '8', '24']);
+    expect(tickLabels(visits(false))[1]).toBe('0.5');
+    expect(tickLabels(visits(false))[2]).toBe('1.0');
+  });
+
+  it('keep both ends and whatever fits between when they are crowded and uneven', () => {
+    const shown = (width: number) => fittingTicks(makeScale(visits(true), 0, width), ctx).map((t) => t.value);
+    expect(shown(1000)).toEqual([0, 0.5, 1, 2, 4, 8, 24]);
+    expect(shown(120)).toEqual([0, 2, 4, 8, 24]);
+    expect(shown(30)).toEqual([0, 8, 24]);
   });
 });
 

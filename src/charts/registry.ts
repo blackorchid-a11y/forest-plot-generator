@@ -2,11 +2,12 @@ import { type AnyChart, CHART_TYPES, type ChartType, type GalleryEntry, type Pan
 import { type Dataset, datasetFromRoles, newId } from '@core/data/dataset';
 import { forest } from './forest';
 import { groups } from './groups';
+import { timecourse } from './timecourse';
 
 // Every graph the app knows. Adding one here is all it takes for it to appear
 // on the start screen; docs/adding-a-chart.md has the details.
 
-const modules: Partial<Record<ChartType, AnyChart>> = { forest, groups };
+const modules: Partial<Record<ChartType, AnyChart>> = { forest, groups, timecourse };
 
 export const chartFor = (type: ChartType): AnyChart => {
   const found = modules[type];
