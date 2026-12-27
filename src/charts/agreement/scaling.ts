@@ -46,6 +46,6 @@ export function analysisScale({ difference, against, order }: AgreementSpec): Sc
       return null;
     },
     decimals: (sd, typed) => (ratio ? Math.min(4, Math.max(2, digitsFor(sd) - 1)) : difference === 'percent' ? Math.min(4, Math.max(1, digitsFor(sd) - 1))
-      : Math.min(6, typed + 1, digitsFor(sd)))
+      : Math.min(9, typed + 1, digitsFor(sd)))
   };
 }

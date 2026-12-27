@@ -1,4 +1,5 @@
 import type { InspectorProps } from '@charts/inspector';
+import { withoutUnit } from '@core/format/units';
 import { LEGEND_POSITIONS } from '@core/legend';
 import { seriesColor } from '@core/style';
 import { plainText } from '@core/text/rich';
@@ -16,7 +17,7 @@ const VERDICT = {
 };
 
 export function AgreementInspector({ spec, set, result, style, dataset, mapping }: InspectorProps<AgreementSpec, AgreementResult>) {
-  const heading = (role: string) => dataset.columns.find((c) => c.id === mapping[role]?.[0])?.name ?? '';
+  const heading = (role: string) => plainText(withoutUnit(dataset.columns.find((c) => c.id === mapping[role]?.[0])?.name ?? ''));
   const [a, b] = [plainText(result.a), plainText(result.b)];
   const titles = axisTitles(result, spec);
   const ratio = spec.difference === 'ratio';
@@ -26,8 +27,8 @@ export function AgreementInspector({ spec, set, result, style, dataset, mapping 
   return (
     <>
       <Section title="Methods" targets={['agreement.data']}>
-        <TextField label="Method A" value={spec.nameA} placeholder={plainText(heading('x')) || 'Method A'} onChange={(nameA) => set({ nameA })} />
-        <TextField label="Method B" value={spec.nameB} placeholder={plainText(heading('y')) || 'Method B'} onChange={(nameB) => set({ nameB })} />
+        <TextField label="Method A" value={spec.nameA} placeholder={heading('x') || 'Method A'} onChange={(nameA) => set({ nameA })} />
+        <TextField label="Method B" value={spec.nameB} placeholder={heading('y') || 'Method B'} onChange={(nameB) => set({ nameB })} />
         <TextField label="Unit" value={spec.unit} placeholder={result.unit && !spec.unit ? result.unit : 'None'} onChange={(unit) => set({ unit })} />
         <SelectField label="Difference as" value={spec.difference} onChange={(difference) => set({ difference, acceptLow: null, acceptHigh: null })} options={[
           { value: 'absolute', label: 'Measured' }, { value: 'percent', label: 'Percentage', note: 'When differences grow in step with the measurement.' },
@@ -47,7 +48,7 @@ export function AgreementInspector({ spec, set, result, style, dataset, mapping 
         )}
       </Section>
 
-      <Section title="Limits of agreement" targets={['agreement.limits', 'agreement.bands', 'agreement.trend']}>
+      <Section title="Limits of agreement" targets={['agreement.limits', 'agreement.bands', 'agreement.trend', 'agreement.zero']}>
         {result.repeats === null && (
           <SelectField label="Type" value={spec.limits} onChange={(limits) => set({ limits })} options={[
             { value: 'constant', label: 'Mean ± SD', note: 'The usual limits, for normally distributed differences.' },
@@ -73,13 +74,13 @@ export function AgreementInspector({ spec, set, result, style, dataset, mapping 
         <SwitchField label={ratio ? 'Line at a ratio of 1' : 'Line at no difference'} checked={spec.zero} onChange={(zero) => set({ zero })} />
       </Section>
 
-      <Section title="Acceptable difference" targets={['agreement.accept', 'agreement.zero']}>
+      <Section title="Acceptable difference" targets={['agreement.accept']}>
         <NumberField label="From" auto="None" suffix={suffix} step={ratio ? 0.05 : 1} value={spec.acceptLow} onChange={(acceptLow) => set({ acceptLow })} />
         <NumberField label="To" auto="None" suffix={suffix} step={ratio ? 0.05 : 1} value={spec.acceptHigh} onChange={(acceptHigh) => set({ acceptHigh })} />
         <Hint>{result.acceptance ? VERDICT[result.acceptance.verdict] : 'The largest difference that would not matter to patients, decided before the study. One number counts both ways.'}</Hint>
       </Section>
 
-      <Section title="Values beside the lines" targets={['agreement.limits']}>
+      <Section title="Values beside the lines" targets={['agreement.labels']}>
         <SelectField label="Label" value={spec.labels} onChange={(labels) => set({ labels })} options={[
           { value: 'words', label: 'Upper limit, mean, lower limit' }, { value: 'sd', label: result.method === 'percentile' ? 'Centiles' : '+1.96 SD, mean, −1.96 SD' },
           { value: 'value', label: 'Values only' }, { value: 'none', label: 'None' }

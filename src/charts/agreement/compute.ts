@@ -254,12 +254,13 @@ function advise(result: AgreementResult, spec: AgreementSpec, n: number, note: (
   if (n < 30) note(`With only ${n} ${result.repeats ? 'subjects' : 'pairs'} the limits are uncertain; look at their confidence intervals.`);
   if (method === 'percentile' && Number.isNaN(result.limits!.lower.low)) note('There are too few pairs for confidence intervals of these centiles.');
   if (method !== 'constant') return;
+  const [one, many] = spec.difference === 'ratio' ? ['ratio', 'ratios'] : ['difference', 'differences'];
   const other = spec.difference === 'absolute' ? 'Percentages, a ratio or sloping limits may fit better.' : 'Sloping limits may fit better.';
   const options = result.repeats ? (spec.difference === 'absolute' ? 'Percentages or a ratio may fit better.' : '') : other;
-  if (trend && trend.line.pSlope < 0.05) note(`The difference changes with the size of the measurement. ${options}`.trim());
-  else if (trend && trend.spread.pSlope < 0.05) note(`The differences scatter ${trend.spread.slope > 0 ? 'more' : 'less'} at higher values. ${options}`.trim());
+  if (trend && trend.line.pSlope < 0.05) note(`The ${one} changes with the size of the measurement. ${options}`.trim());
+  else if (trend && trend.spread.pSlope < 0.05) note(`The ${many} scatter ${trend.spread.slope > 0 ? 'more' : 'less'} at higher values. ${options}`.trim());
   else if (normality && normality.p < 0.05) {
-    note(n >= 300 ? 'The differences are not quite normally distributed. With this many pairs that is often harmless, but look for outliers.'
-      : `The differences do not look normally distributed, which the limits assume. Look for outliers${result.repeats ? '' : ', or use centiles as limits'}.`);
+    note(n >= 300 ? `The ${many} are not quite normally distributed. With this many pairs that is often harmless, but look for outliers.`
+      : `The ${many} do not look normally distributed, which the limits assume. Look for outliers${result.repeats ? '' : ', or use centiles as limits'}.`);
   }
 }

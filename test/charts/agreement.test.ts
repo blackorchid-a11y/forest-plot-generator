@@ -198,12 +198,17 @@ describe('what the figure says', () => {
     expect(JSON.stringify(repeated.tables)).toContain('Repeatability coefficient of x 1');
   });
 
-  it('draws its own example without a warning', () => {
-    const { sample } = agreementGallery[0]!;
-    const { dataset, mapping } = makeData(sample.columns.map((c) => c.role), sample.rows);
-    const r = agreementCompute(viewTable(dataset, mapping), spec(sample.spec));
-    expect(r.issues).toEqual([]);
-    expect(r.pairs).toBe(84);
+  it('draws its own examples without a warning', () => {
+    const [plain, repeated] = agreementGallery.map(({ sample }) => {
+      const roles = sample.columns.map((c) => c.role);
+      const { scene, result, warnings } = drawChart<AgreementResult>('agreement', sample.spec ?? {}, roles, sample.rows);
+      expect(result.issues).toEqual([]);
+      expect(warnings).toEqual([]);
+      expectClean(scene);
+      return result;
+    });
+    expect(plain).toMatchObject({ pairs: 84, repeats: null });
+    expect(repeated).toMatchObject({ pairs: 96, subjects: 32, repeats: 'varying', acceptance: { verdict: 'good' } });
   });
 });
 

@@ -30,6 +30,12 @@ export function axisTitles(names: Pick<AgreementResult, 'a' | 'b' | 'unit'>, spe
 export const differenceText = (value: number, result: Pick<AgreementResult, 'decimals'>, spec: AgreementSpec, format: NumberFormat): string =>
   `${formatFixed(value, result.decimals, format)}${spec.difference === 'percent' ? '%' : ''}`;
 
+/** An acceptable difference as it was typed: 10, not 10.0. */
+export function acceptText(value: number, result: Pick<AgreementResult, 'decimals'>, spec: AgreementSpec, format: NumberFormat): string {
+  const typed = /\.(\d+)$/.exec(String(value))?.[1]?.length ?? 0;
+  return differenceText(value, { decimals: Math.min(result.decimals, typed) }, spec, format);
+}
+
 export const intervalText = (low: number, high: number, result: Pick<AgreementResult, 'decimals'>, format: NumberFormat): string =>
   (Number.isNaN(low) ? '' : formatInterval(low, high, { decimals: result.decimals }, format));
 

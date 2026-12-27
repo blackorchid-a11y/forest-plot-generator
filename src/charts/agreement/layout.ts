@@ -10,11 +10,11 @@ import { seriesColor } from '@core/style';
 import { lineHeight, measureText, truncateText } from '@core/text/measure';
 import type { AgreementResult } from './compute';
 import type { AgreementSpec } from './spec';
-import { axisTitles, differenceText, equation, intervalText, lineNames } from './text';
+import { acceptText, axisTitles, differenceText, equation, intervalText, lineNames } from './text';
 
 const GUIDE = '#8A929B';
 /** The acceptable difference, apart from anything that was measured. */
-const ACCEPT = '#2E7D5B';
+const acceptColor = (style: LayoutContext['style']): string => (style.palette === 'grey' ? '#59616A' : '#2E7D5B');
 const ASPECT = 0.7;
 /** Lowest plotting area in points: what a free height is raised to, and below which (or as narrow) parts are dropped. */
 const COMFORTABLE = 85;
@@ -41,19 +41,17 @@ function endLabels(result: AgreementResult, spec: AgreementSpec, ctx: LayoutCont
     const interval = spec.labelInterval && detail === 'all' && !result.curve ? intervalText(at.low, at.high, result, numbers) : '';
     const name = spec.labels === 'value' && value ? '' : names[key];
     const lines = detail === 'one line' ? [[name, value].filter(Boolean).join(' ')] : [name, value, interval].filter(Boolean);
-    return { value: at.value, lines, target: 'agreement.limits' };
+    return { value: at.value, lines, target: 'agreement.labels' };
   });
   if (result.acceptance) {
     const { low, high } = result.acceptance;
     for (const value of [high, low]) {
-      const words = differenceText(value, { decimals: Math.min(result.decimals, places(value)) }, spec, numbers);
+      const words = acceptText(value, result, spec, numbers);
       out.push({ value, lines: spec.labels === 'value' ? [words] : detail === 'one line' ? [`Acceptable ${words}`] : ['Acceptable', words], target: 'agreement.accept' });
     }
   }
   return out;
 }
-
-const places = (value: number): number => /\.(\d+)$/.exec(String(value))?.[1]?.length ?? 0;
 
 /** A straight line has an equation; a ratio's is only straight on log axes, so that one goes to the results. */
 function slopeText(result: AgreementResult, spec: AgreementSpec, key: LineKey, ctx: LayoutContext): string {
@@ -81,13 +79,13 @@ export function agreementLayout(result: AgreementResult, spec: AgreementSpec, ct
   const step = lineHeight(sizes.small);
   const shown = series.filter((s) => !s.hidden && result.points.some((p) => p.group === s.name));
   const tall = ctx.height ?? width * ASPECT;
-  const entries = shown.length > 1 ? shown.map((s) => seriesLegend(s, 'marker')) : [];
+  const entries = shown.length > 1 ? shown.map((s) => seriesLegend(s, 'marker', spec.points === 'open' ? { fill: 'none' } : {})) : [];
   const frameFor = (margin: number, position: AgreementSpec['legend'], extra = 0): Frame => {
     const frame: FrameSpec = {
-      x: { kind: 'number', request: { values: result.points.map((p) => p.x), options: spec.x, padding: 0.05, toTicks: false }, title: spec.x.title.trim() || titles.x, grid: spec.x.grid, edit: 'spec.x.title', count: Math.max(2.8, (width - margin) / 40) },
+      x: { kind: 'number', request: { values: result.points.map((p) => p.x), options: spec.x, padding: 0.05, toTicks: false }, title: spec.x.title.trim() || titles.x, grid: spec.x.grid, edit: 'spec.x.title', count: Math.min(9, Math.max(2.8, (width - margin) / 40)) },
       y: {
         kind: 'number', request: { values: heights, options: { ...spec.y, scale: ratio ? 'log' : 'linear' }, padding: 0.05, toTicks: false, ...(spec.zero ? { reference: nothing } : {}) },
-        title: spec.y.title.trim() || titles.y, grid: spec.y.grid, edit: 'spec.y.title', count: Math.max(4.2, tall / 32)
+        title: spec.y.title.trim() || titles.y, grid: spec.y.grid, edit: 'spec.y.title', count: Math.min(8, Math.max(4.2, tall / 32))
       },
       legend: { position, entries },
       marginRight: margin || undefined, boxed: spec.box, aspect: ASPECT + extra / width
@@ -106,6 +104,9 @@ export function agreementLayout(result: AgreementResult, spec: AgreementSpec, ct
     legend = 'top';
     warnings.push('The values of the lines stand on the right, so the legend is above the plot.');
   }
+  const inside = entries.length > 0 && legend.startsWith('inside');
+  const key = layoutLegend(entries, width * 0.6, ctx, { column: true });
+  if (inside) heights.push(clearOf(heights, (key.height + sizes.body) / frameFor(0, legend).plot.height, legend.includes('top'), ratio));
   let labels: EndLabel[] = [];
   let middles: number[] | null = [];
   let frame = frameFor(0, legend);
@@ -118,7 +119,10 @@ export function agreementLayout(result: AgreementResult, spec: AgreementSpec, ct
     const { plot, y } = frame;
     labels = labels.filter((l) => y.contains(l.value));
     middles = spreadLabels(labels.map((l) => ({ at: y.at(l.value), height: l.lines.length * step + sizes.small * 0.2 })), Math.max(0, plot.y - step * 0.8), plot.y + plot.height + step * 0.5);
-    if (middles && widest <= width * 0.45 && plot.width >= CRAMPED) break;
+    if (middles && widest <= width * 0.45 && plot.width >= CRAMPED) {
+      if (spec.labelInterval && detail !== 'all' && result.limits) warnings.push('There is no room for the confidence intervals beside the lines. They are in the results.');
+      break;
+    }
     middles = null;
   }
   if (!middles) {
@@ -129,11 +133,10 @@ export function agreementLayout(result: AgreementResult, spec: AgreementSpec, ct
   if (entries.length && legend === 'right' && frame.plot.width < CRAMPED) {
     return agreementLayout(result, { ...spec, legend: 'top' }, ctx, ['The legend is too wide to stand beside the plot, so it is above it.']);
   }
-  if (entries.length && legend.startsWith('inside')) {
-    const size = layoutLegend(entries, width * 0.6, ctx, { column: true });
-    if (size.width + sizes.body > frame.plot.width || size.height > frame.plot.height * 0.5) {
-      warnings.push('There is no room for the legend inside the plot, so it is above it.');
-      return agreementLayout(result, { ...spec, legend: 'top' }, ctx, warnings);
+  if (inside) {
+    const fixed = (legend.includes('top') ? spec.y.max : spec.y.min) !== null;
+    if (fixed || key.width + sizes.body > frame.plot.width || key.height > frame.plot.height * 0.5) {
+      return agreementLayout(result, { ...spec, legend: 'top' }, ctx, [`There is no room for the legend inside the plot${fixed ? ', whose vertical axis has a set end' : ''}, so it is above it.`]);
     }
   }
   if (frame.plot.height < CRAMPED || frame.plot.width < CRAMPED) {
@@ -152,11 +155,12 @@ export function agreementLayout(result: AgreementResult, spec: AgreementSpec, ct
     ? curve.map((l) => [x.at(l.x), y.at(l[key][side])] as const)
     : [[left, y.at(result.limits![key][side])], [edge, y.at(result.limits![key][side])]]);
   const accept = result.acceptance;
+  const green = acceptColor(style);
   if (accept) {
     const [top, bottom] = [Math.max(plot.y, y.at(accept.high)), Math.min(plot.y + plot.height, y.at(accept.low))];
-    if (bottom > top) back.push(rect(left, top, plot.width, bottom - top, { fill: ACCEPT, fillOpacity: 0.09, target: 'agreement.accept' }));
+    if (bottom > top) back.push(rect(left, top, plot.width, bottom - top, { fill: green, fillOpacity: 0.09, target: 'agreement.accept' }));
     for (const value of [accept.low, accept.high]) {
-      if (y.contains(value)) back.push(line(left, y.at(value), edge, y.at(value), { stroke: ACCEPT, strokeWidth: style.axisWidth * 1.1, dash: [6, 2, 1.4, 2], target: 'agreement.accept' }));
+      if (y.contains(value)) back.push(line(left, y.at(value), edge, y.at(value), { stroke: green, strokeWidth: style.axisWidth * 1.1, dash: [6, 2, 1.4, 2], target: 'agreement.accept' }));
     }
   }
   if (spec.bands) {
@@ -199,6 +203,15 @@ export function agreementLayout(result: AgreementResult, spec: AgreementSpec, ct
   for (const domain of [x, y]) if (domain.problem) warnings.push(domain.problem);
   if (spec.x.scale === 'log' && result.points.some((p) => p.x <= 0)) warnings.push('Values of 0 or below cannot be shown on a logarithmic axis.');
   return { ...frame.finish(nodes, over), warnings };
+}
+
+/** The value that the vertical axis has to reach for a legend inside the plot to stand clear of points and lines. */
+function clearOf(values: readonly number[], share: number, above: boolean, ratio: boolean): number {
+  const placed = ratio ? values.map(Math.log) : values;
+  const [low, high] = [placed.reduce((a, b) => Math.min(a, b)), placed.reduce((a, b) => Math.max(a, b))];
+  const span = (high - low) / (1 - Math.min(0.5, share));
+  const reach = above ? low + span : high - span;
+  return ratio ? Math.exp(reach) : reach;
 }
 
 const TOO_SMALL = 'The figure is too small for its legend or its axis titles in full. Make it larger, or let the height adjust itself.';

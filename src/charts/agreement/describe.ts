@@ -7,7 +7,7 @@ import { DEFAULT_STYLE } from '@core/style';
 import { plainText } from '@core/text/rich';
 import type { AgreementResult } from './compute';
 import type { AgreementSpec } from './spec';
-import { axisTitles, differenceText, equation, lineNames, multiple, subtraction } from './text';
+import { acceptText, axisTitles, differenceText, equation, lineNames, multiple, subtraction } from './text';
 
 const VERDICT = {
   good: 'The limits of agreement and their confidence intervals lie within the acceptable difference.',
@@ -20,8 +20,8 @@ export function agreementDescribe(result: AgreementResult, spec: AgreementSpec, 
   const ratio = spec.difference === 'ratio';
   const [a, b] = [plainText(result.a), plainText(result.b)];
   const suffix = spec.difference === 'percent' ? ', %' : ratio ? '' : result.unit ? `, ${result.unit}` : '';
-  // One more decimal than in the figure.
-  const places = Math.min(6, result.decimals + (spec.decimals === null ? 1 : 0));
+  // One more decimal than in the figure, unless it already has many.
+  const places = result.decimals + (spec.decimals === null && result.decimals < 3 ? 1 : 0);
   const show = (e: Estimate, decimals = places): string => (Number.isNaN(e.value) ? '' : Number.isNaN(e.low) ? formatFixed(e.value, decimals, format)
     : formatEstimate(e.value, e.low, e.high, { decimals }, format));
   const interval = `${Math.round(spec.level * 100)}% CI`;
@@ -53,7 +53,7 @@ export function agreementDescribe(result: AgreementResult, spec: AgreementSpec, 
   if (acceptance) {
     tables.push({
       title: 'Against the acceptable difference', columns: ['', ''],
-      rows: [['Acceptable', `${differenceText(acceptance.low, result, spec, format)} to ${differenceText(acceptance.high, result, spec, format)}`], ['Points within it', formatPercent(acceptance.within, 1, format)]],
+      rows: [['Acceptable', `${acceptText(acceptance.low, result, spec, format)} to ${acceptText(acceptance.high, result, spec, format)}`], ['Points within it', formatPercent(acceptance.within, 1, format)]],
       note: VERDICT[acceptance.verdict]
     });
   }
@@ -62,7 +62,7 @@ export function agreementDescribe(result: AgreementResult, spec: AgreementSpec, 
   const checks: string[][] = [];
   const significant = (value: number) => formatFixed(value, Math.min(6, Math.max(2, 2 - Math.floor(Math.log10(Math.abs(value) || 1)))), format);
   if (trend) {
-    checks.push(['Difference changes with size', `Slope ${significant(trend.line.slope)}`, formatPValue(trend.line.pSlope, format), 'Regression of the difference on the size of the measurement']);
+    checks.push([ratio ? 'Ratio changes with size' : 'Difference changes with size', `Slope ${significant(trend.line.slope)}`, formatPValue(trend.line.pSlope, format), ratio ? 'Regression of the log ratio on the log of the size' : 'Regression of the difference on the size of the measurement']);
     checks.push(['Scatter changes with size', `Slope ${significant(trend.spread.slope)}`, formatPValue(trend.spread.pSlope, format), 'Regression of the absolute residuals on size']);
   }
   if (normality) checks.push([ratio ? 'Log ratios are normal' : 'Differences are normal', `W = ${formatFixed(normality.w, 3, format)}`, formatPValue(normality.p, format), 'Shapiro–Wilk test']);
@@ -121,9 +121,10 @@ function methodsText(result: AgreementResult, spec: AgreementSpec, format: Numbe
   const level = Math.round(spec.level * 100);
   const z = multiple(spec, format);
   const out: string[] = [];
-  const what = { absolute: 'differences', percent: `differences as a percentage of ${spec.against === 'mean' ? 'their mean' : plainText(spec.against === 'a' ? result.a : result.b)}`, ratio: 'ratios' }[spec.difference];
+  const base = spec.against === 'mean' ? 'their mean' : plainText(spec.against === 'a' ? result.a : result.b);
+  const what = { absolute: 'differences between them', percent: `differences between them as a percentage of ${base}`, ratio: 'ratio of one to the other' }[spec.difference];
   const log = spec.difference === 'ratio' ? ', worked out on the log scale and turned back' : '';
-  out.push(`Agreement between ${a} and ${b} was assessed with the method of Bland and Altman, using the ${what} between them.`);
+  out.push(`Agreement between ${a} and ${b} was assessed with the method of Bland and Altman, using the ${what}.`);
   if (result.method === 'percentile') {
     out.push(`The limits of agreement are the centiles between which ${share}% of the differences lie, with ${level}% confidence intervals from the order of the values; the centre is the median.`);
   } else if (result.method === 'regression') {
@@ -138,7 +139,7 @@ function methodsText(result: AgreementResult, spec: AgreementSpec, format: Numbe
       spec.interval === 'exact' ? ' (Carkeet, from the noncentral t distribution)' : ' (Bland and Altman 1999)'}.`);
   }
   if (result.test) out.push(`The mean difference was tested with a paired t test${result.repeats ? ' on the subjects’ means' : ''}${spec.difference === 'ratio' ? ' of the logarithms' : ''}.`);
-  if (result.normality) out.push('Normality of the differences was checked with the Shapiro–Wilk test, and a change with the size of the measurement by linear regression.');
+  if (result.normality) out.push(`Normality of the ${spec.difference === 'ratio' ? 'log ratios' : 'differences'} was checked with the Shapiro–Wilk test, and a change with the size of the measurement by linear regression.`);
   if (result.icc) out.push('Intraclass correlations are for a single measurement, from a two-way model: ICC(2,1) for absolute agreement and ICC(3,1) for consistency. Lin’s concordance correlation has a z-transformed interval.');
   if (result.repeatability) out.push(`Repeatability coefficients are ${z} × √2 times the standard deviation within subjects.`);
   if (result.missing) out.push(`${formatCount(result.missing)} ${result.missing === 1 ? 'row' : 'rows'} with only one of the two measurements ${result.missing === 1 ? 'was' : 'were'} left out.`);
@@ -159,7 +160,7 @@ function legendText(result: AgreementResult, spec: AgreementSpec, format: Number
   if (spec.zero) out.push(spec.difference === 'ratio' ? 'The thin grey line marks a ratio of 1.' : 'The thin grey line marks no difference.');
   if (spec.trend && !result.curve && result.trend) out.push('The coloured line is the regression of the difference on the size of the measurement.');
   if (result.acceptance) {
-    out.push(`The green area is the difference taken as acceptable beforehand, ${differenceText(result.acceptance.low, result, spec, format)} to ${differenceText(result.acceptance.high, result, spec, format)}.`);
+    out.push(`The green area is the difference taken as acceptable beforehand, ${acceptText(result.acceptance.low, result, spec, format)} to ${acceptText(result.acceptance.high, result, spec, format)}.`);
   }
   const abbreviations = [result.method === 'percentile' ? '' : 'SD, standard deviation', spec.labelInterval ? 'CI, confidence interval' : ''].filter(Boolean).join('; ');
   if (abbreviations) out.push(`${abbreviations}.`);
