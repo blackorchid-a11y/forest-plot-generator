@@ -27,4 +27,4 @@ export interface Project {
   figures: Figure[];
 }
 
-export const DEFAULT_PAGE: FigurePage = { preset: 'custom', widthMm: 174, columns: 1, gapMm: 6, marginMm: 2 };
+export const DEFAULT_PAGE: FigurePage = { preset: 'general:page', widthMm: 174, columns: 1, gapMm: 6, marginMm: 2 };

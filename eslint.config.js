@@ -18,6 +18,7 @@ module.exports = tseslint.config(
   {
     // The drawing and statistics must run anywhere: no DOM, no Node, no app code.
     files: ['src/core/**/*.ts', 'src/charts/**/*.ts'],
+    ignores: ['src/charts/inspector.ts', 'src/charts/inspectors.ts'],
     rules: {
       'no-restricted-globals': ['error', 'window', 'document', 'process', 'localStorage'],
       'no-restricted-imports': ['error', { patterns: ['node:*', 'electron', 'react', '@ui/*', '@app/*'] }]

@@ -164,7 +164,7 @@ export function forestRoles(spec: ForestSpec): RoleDef[] {
   return [
     LABEL,
     {
-      key: 'estimate', label: 'Estimate', kind: 'number', required: true,
+      key: 'estimate', label: 'Estimate', kind: 'number', required: true, interval: ['low', 'high'],
       aliases: ['or', 'oddsratio', 'rr', 'riskratio', 'relativerisk', 'hr', 'hazardratio', 'irr', 'estimate', 'effect', 'effectsize', 'point',
         'pointestimate', 'es', 'md', 'smd', 'rd', 'beta', 'b', 'coef', 'coefficient', 'expb', 'expcoef', 'aor', 'ahr', 'arr'],
       help: 'OR, RR, HR, mean difference and so on. “1.52 (1.20–1.90)” fills all three columns.'

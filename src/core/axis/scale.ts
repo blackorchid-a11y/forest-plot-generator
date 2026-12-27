@@ -139,6 +139,10 @@ export function resolveDomain(request: DomainRequest): Domain {
     if (!(includeZero && low === 0)) low -= pad;
     if (!(includeZero && high === 0)) high += pad;
   }
+  // Ticks the user asked for are shown, so the axis has to reach them.
+  const asked = options.ticks.filter(usable);
+  low = Math.min(low, ...asked);
+  high = Math.max(high, ...asked);
   if (bounds?.[0] !== null && bounds?.[0] !== undefined) low = Math.max(low, bounds[0]);
   if (bounds?.[1] !== null && bounds?.[1] !== undefined) high = Math.min(high, bounds[1]);
 
@@ -158,12 +162,12 @@ export function resolveDomain(request: DomainRequest): Domain {
   low = fixedLow ?? low;
   high = fixedHigh ?? high;
 
-  if (!log && toTicks) {
+  if (!log && toTicks && !asked.length) {
     const step = niceStep(high - low, count);
-    if (fixedLow === null) low = Math.max(clean(Math.floor(low / step + 1e-9) * step), bounds?.[0] ?? -Infinity);
-    if (fixedHigh === null) high = Math.min(clean(Math.ceil(high / step - 1e-9) * step), bounds?.[1] ?? Infinity);
+    if (fixedLow === null) low = Math.max(clean(Math.floor(low / step + 1e-6) * step), bounds?.[0] ?? -Infinity);
+    if (fixedHigh === null) high = Math.min(clean(Math.ceil(high / step - 1e-6) * step), bounds?.[1] ?? Infinity);
   }
-  if (log && toTicks) {
+  if (log && toTicks && !asked.length) {
     // Extend to the next tick when that costs little width.
     const ticks = logTicks(low / 3, high * 3, count + 3);
     const reach = Math.log(high / low) * 0.12;
@@ -173,7 +177,7 @@ export function resolveDomain(request: DomainRequest): Domain {
     if (fixedHigh === null && above !== undefined && Math.log(above / high) <= reach) high = above;
   }
 
-  const custom = options.ticks.filter((t) => Number.isFinite(t) && t >= low - 1e-12 && t <= high + 1e-12);
+  const custom = asked.filter((t) => t >= low - 1e-12 && t <= high + 1e-12);
   const ticks = custom.length
     ? [...new Set(custom)].sort((a, b) => a - b)
     : log ? logTicks(low, high, count, reference) : linearTicks(low, high, niceStep(high - low, count));

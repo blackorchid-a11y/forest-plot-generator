@@ -39,7 +39,8 @@ FAMILIES = {
 
 # Carlito and Source are Reserved Font Names, which the licence does not let a
 # modified copy (a subset is one) carry as its own name.
-RENAME = {'carlito': 'Figure Humanist', 'sourcesans3': 'Figure Sans'}
+NAMES = {'arimo': 'Arimo', 'tinos': 'Tinos', 'carlito': 'Figure Humanist', 'sourcesans3': 'Figure Sans'}
+STYLES = {'400': 'Regular', '600': 'SemiBold', '700': 'Bold', '400i': 'Italic', '700i': 'Bold Italic'}
 
 UNICODES = set()
 for lo, hi in [
@@ -69,13 +70,12 @@ for family, styles in FAMILIES.items():
         sub = subset.Subsetter(options)
         sub.populate(unicodes=UNICODES)
         sub.subset(font)
-        if family in RENAME:
-            name = font['name']
-            label = f'{RENAME[family]} {style}'
-            for record in list(name.names):
-                if record.nameID in (1, 3, 4, 6, 16, 17, 18, 21, 22, 25):
-                    text = label.replace(' ', '') if record.nameID in (6, 25) else label
-                    name.setName(text, record.nameID, record.platformID, record.platEncID, record.langID)
+        name = font['name']
+        label = NAMES[family]
+        name.names = [r for r in name.names if r.nameID in (0, 5, 7, 8, 9, 11, 13, 14)]
+        for name_id, text in ((1, label), (2, STYLES[style]), (3, f'{label} {STYLES[style]} (figure subset)'), (4, f'{label} {STYLES[style]}'),
+                              (6, f"{label.replace(' ', '')}-{STYLES[style].replace(' ', '')}")):
+            name.setName(text, name_id, 3, 1, 0x409)
         path = OUT / f'{family}-{style}.woff2'
         subset.save_font(font, path, options)
 

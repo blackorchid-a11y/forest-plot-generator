@@ -34,7 +34,7 @@ export function drawChart<R extends BaseResult>(
   const chart = chartFor(type);
   const { dataset, mapping } = makeData(roles, rows);
   const panel: Panel = {
-    id: 'p', type, title: '', datasetId: dataset.id, mapping, span: 1, heightMm,
+    id: 'p', type, title: '', note: '', datasetId: dataset.id, mapping, span: 1, heightMm,
     spec: chart.spec.read({ ...(chart.spec.default() as object), ...spec })
   };
   const figure: Figure = {

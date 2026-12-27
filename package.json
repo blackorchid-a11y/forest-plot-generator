@@ -1,5 +1,6 @@
 {
   "name": "forest-plot-generator",
+  "productName": "Forest Plot Generator",
   "version": "4.0.0",
   "description": "Publication-quality medical figures: forest, funnel, survival, ROC, group comparison, scatter and agreement plots",
   "main": "out/main/index.js",
@@ -16,7 +17,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "electron-vite build && node --test e2e/",
+    "test:e2e": "electron-vite build && node --test --test-concurrency=1 \"e2e/*.test.mjs\"",
     "gallery": "node tools/gallery.mjs",
     "build": "electron-vite build && electron-builder --win --x64",
     "build-mac": "electron-vite build && electron-builder --mac"
@@ -69,6 +70,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "fast-check": "^5.0.1",
     "immer": "^11.2.26",
+    "lucide-react": "^1.96.0",
     "papaparse": "^5.7.2",
     "pdfjs-dist": "^6.5.438",
     "playwright": "^1.66.1",

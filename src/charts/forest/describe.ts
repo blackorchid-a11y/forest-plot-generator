@@ -44,12 +44,13 @@ export function forestDescribe(result: ForestResult, spec: ForestSpec, ctx: Pick
   if (summaries.length) {
     tables.push({
       title: 'Pooled estimates',
-      columns: ['', 'Studies', ...(summaries.some(([, s]) => s.n !== null) ? ['Participants'] : []), `${short} (${percent}% CI)`,
-        summaries.some(([, s]) => s.pooled.hartungKnapp) ? 't' : 'z', 'P', ...(summaries.some(([, s]) => s.prediction) ? ['Prediction interval'] : [])],
+      columns: ['', `${short} (${percent}% CI)`, 'P', 'Studies', ...(summaries.some(([, s]) => s.n !== null) ? ['Participants'] : []),
+        ...(summaries.some(([, s]) => s.prediction) ? ['Prediction interval'] : []), summaries.some(([, s]) => s.pooled.hartungKnapp) ? 't' : 'z'],
       rows: summaries.map(([name, s]) => [
-        name, String(s.pooled.k), ...(summaries.some(([, x]) => x.n !== null) ? [s.n === null ? '' : formatCount(s.n)] : []),
-        estimate(s.interval), formatFixed(s.pooled.statistic, 2, format), formatPValue(s.pooled.p, format),
-        ...(summaries.some(([, x]) => x.prediction) ? [s.prediction ? interval(s.prediction.low, s.prediction.high) : ''] : [])
+        name, estimate(s.interval), formatPValue(s.pooled.p, format), String(s.pooled.k),
+        ...(summaries.some(([, x]) => x.n !== null) ? [s.n === null ? '' : formatCount(s.n)] : []),
+        ...(summaries.some(([, x]) => x.prediction) ? [s.prediction ? interval(s.prediction.low, s.prediction.high) : ''] : []),
+        formatFixed(s.pooled.statistic, 2, format)
       ]),
       note: MODEL_NAME[result.method] + (summaries.some(([, s]) => s.pooled.hartungKnapp) ? ', with the Hartung–Knapp adjustment.' : '.')
     });
@@ -57,14 +58,14 @@ export function forestDescribe(result: ForestResult, spec: ForestSpec, ctx: Pick
     if (mixed.length) {
       tables.push({
         title: 'Heterogeneity',
-        columns: ['', 'Q', 'df', 'P', `I² (${percent}% CI)`, `τ² (${percent}% CI)`, 'τ'],
+        columns: ['', `I² (${percent}% CI)`, 'P', 'Q', 'df', `τ² (${percent}% CI)`, 'τ'],
         rows: mixed.map(([name, s]) => {
           const h = s.pooled.heterogeneity!;
           const pc = (x: number) => formatFixed(x * 100, 1, format);
           const t = (x: number) => (x === 0 ? '0' : formatSignificant(x, 3, format));
           return [
-            name, formatFixed(h.q, 2, format), String(h.df), formatPValue(h.p, format),
-            `${pc(h.i2)}% (${pc(h.i2Low)} to ${pc(h.i2High)})`, `${t(h.tau2)} (${t(h.tau2Low)} to ${t(h.tau2High)})`, t(Math.sqrt(h.tau2))
+            name, `${pc(h.i2)}% (${pc(h.i2Low)} to ${pc(h.i2High)})`, formatPValue(h.p, format), formatFixed(h.q, 2, format), String(h.df),
+            `${t(h.tau2)} (${t(h.tau2Low)} to ${t(h.tau2High)})`, t(Math.sqrt(h.tau2))
           ];
         }),
         note: 'Intervals for τ² by the Q-profile method; those for I² follow from them.'
@@ -99,11 +100,12 @@ export function forestDescribe(result: ForestResult, spec: ForestSpec, ctx: Pick
   tables.push({
     title: spec.analysis === 'leaveOneOut' ? 'Pooled estimate leaving out each study'
       : spec.analysis === 'cumulative' ? 'Pooled estimate after adding each study' : 'Rows',
-    columns: [...(named ? ['Section'] : []), 'Name', `${short} (${percent}% CI)`, ...(withP ? ['P'] : []), ...(weights ? ['Weight (%)'] : [])],
+    columns: ['Name', `${short} (${percent}% CI)`, ...(withP ? ['P'] : []), ...(weights ? ['Weight (%)'] : []), ...(named ? ['Section'] : [])],
     rows: result.sections.flatMap((s) => s.rows.map((r: ForestRow) => [
-      ...(named ? [s.name] : []), r.label, r.interval ? estimate(r.interval) : 'Not estimable',
+      r.label, r.interval ? estimate(r.interval) : 'Not estimable',
       ...(withP ? [r.p === null ? '' : r.pBound ? `${r.pBound}${formatSignificant(r.p, 2, format)}` : formatPValue(r.p, format)] : []),
-      ...(weights ? [r.weight === null || r.summary ? '' : formatFixed(r.weight, 2, format)] : [])
+      ...(weights ? [r.weight === null || r.summary ? '' : formatFixed(r.weight, 2, format)] : []),
+      ...(named ? [s.name] : [])
     ])),
     note: spec.input === 'estimates' && withP ? 'P values you left blank were calculated from the interval.' : undefined
   });

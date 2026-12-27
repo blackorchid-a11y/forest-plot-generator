@@ -31,10 +31,24 @@ const fill = (node: { fill?: string; fillOpacity?: number }): Record<string, str
 export const clipId = (clip: Rect, prefix: string): string =>
   `${prefix}clip-${[clip.x, clip.y, clip.width, clip.height].map((v) => Math.round(v * 100)).join('_')}`;
 
-/** idPrefix keeps clip ids unique when several scenes share one document. */
-export function svgElement(node: SceneNode, ink: string, idPrefix = ''): SvgElement {
+export interface ElementOptions {
+  /** Keeps clip ids unique when several scenes share one document. */
+  idPrefix?: string;
+  /** Marks elements with what they belong to, for clicking on screen. */
+  interactive?: boolean;
+}
+
+export function svgElement(node: SceneNode, ink: string, options: ElementOptions = {}): SvgElement {
+  const { idPrefix = '', interactive } = options;
   const common: Record<string, string | number> = {};
   if (node.opacity !== undefined && node.opacity < 1) common.opacity = round(node.opacity);
+  if (interactive) {
+    if (node.target) common['data-target'] = node.target;
+    if (node.kind === 'text' && node.edit) {
+      common['data-edit'] = node.edit;
+      common['data-text'] = node.text;
+    }
+  }
 
   switch (node.kind) {
     case 'text': {
@@ -116,17 +130,16 @@ export function svgElement(node: SceneNode, ink: string, idPrefix = ''): SvgElem
           }]
         });
       }
-      children.push(...node.children.map((child) => svgElement(child, ink, idPrefix)));
+      children.push(...node.children.map((child) => svgElement(child, ink, options)));
       return { tag: 'g', attrs, children };
     }
   }
 }
 
-const escape = (value: string): string => value
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-  // Characters XML 1.0 forbids would make the whole file unreadable.
-   
-  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '');
+const SPECIAL = /[&<>"\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+const ENTITY: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+/** Characters XML 1.0 forbids are dropped: one would make the whole file unreadable. */
+const escape = (value: string): string => value.replace(SPECIAL, (c) => ENTITY[c] ?? '');
 
 const write = (el: SvgElement | string): string => {
   if (typeof el === 'string') return escape(el);
@@ -168,3 +181,7 @@ export function sceneToSvg(scene: Scene, { fonts = 'named', fontCss = '' }: SvgO
   parts.push('</svg>');
   return parts.join('\n');
 }
+
+/** The scene's contents as SVG markup for the screen, without the outer element. */
+export const sceneMarkup = (scene: Scene, options: ElementOptions): string =>
+  scene.nodes.map((node) => write(svgElement(node, scene.ink, options))).join('');

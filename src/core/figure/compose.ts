@@ -118,6 +118,21 @@ function headingFor(slot: Slot, index: number, figure: Figure): Heading {
   return { height: baseline + Math.max(0, lines.length - 1) * lineHeight(sizes.title) + sizes.body * 0.95, nodes };
 }
 
+function footnoteFor(slot: Slot, figure: Figure): Heading {
+  const { style } = figure;
+  const { small, body } = textSizes(style);
+  if (!slot.panel.note.trim()) return { height: 0, nodes: [] };
+  const font = { family: style.font, size: small };
+  const lines = wrapText(slot.panel.note, font, slot.width);
+  const top = body * 0.8;
+  return {
+    height: top + lines.length * lineHeight(small),
+    nodes: lines.map((value, i) => text(0, top + lineHeight(small) * (i + 0.78), value, small, {
+      target: `panel:${slot.panel.id}`, edit: lines.length === 1 ? `panel:${slot.panel.id}:note` : undefined
+    }))
+  };
+}
+
 function emptyPanel(message: string, ctx: LayoutContext): PanelLayout {
   const height = ctx.height ?? Math.max(90, ctx.width * 0.45);
   const lines = wrapText(message, { family: ctx.style.font, size: ctx.sizes.body }, ctx.width * 0.8);
@@ -146,6 +161,7 @@ export function composeFigure(figure: Figure, datasets: readonly Dataset[], char
   const slots = arrange(figure, innerWidth, gap);
   const results = new Map<string, BaseResult>();
   const headings = slots.map((slot, i) => headingFor(slot, i, figure));
+  const footnotes = slots.map((slot) => footnoteFor(slot, figure));
 
   const layoutSlot = (slot: Slot, height: number | null, minInsets?: Partial<Insets>): PanelLayout => {
     const ctx: LayoutContext = { style, sizes, width: slot.width, height, minInsets };
@@ -162,11 +178,11 @@ export function composeFigure(figure: Figure, datasets: readonly Dataset[], char
 
   // First pass: natural heights and the insets each panel needs.
   const wanted = (slot: Slot, i: number) =>
-    slot.panel.heightMm === null ? null : Math.max(40, mm(slot.panel.heightMm) - headings[i]!.height);
+    slot.panel.heightMm === null ? null : Math.max(40, mm(slot.panel.heightMm) - headings[i]!.height - footnotes[i]!.height);
   const first = slots.map((slot, i) => layoutSlot(slot, wanted(slot, i)));
   const rowCount = slots.length ? slots.at(-1)!.row + 1 : 0;
   const rowHeights = Array.from({ length: rowCount }, (_, row) =>
-    Math.max(...slots.map((slot, i) => (slot.row === row ? headings[i]!.height + first[i]!.height : 0))));
+    Math.max(...slots.map((slot, i) => (slot.row === row ? headings[i]!.height + first[i]!.height + footnotes[i]!.height : 0))));
 
   // Second pass: panels in a row share their top and bottom insets, panels in
   // a column their left and right ones, so the axes line up.
@@ -174,7 +190,7 @@ export function composeFigure(figure: Figure, datasets: readonly Dataset[], char
     Math.max(0, ...slots.map((slot, i) => (pick(slot) ? first[i]!.insets?.[side] ?? 0 : 0)));
   const second = slots.map((slot, i) => {
     const own = first[i]!;
-    const height = rowHeights[slot.row]! - headings[i]!.height;
+    const height = rowHeights[slot.row]! - headings[i]!.height - footnotes[i]!.height;
     if (slots.length === 1) return own;
     const inRow = (s: Slot) => s.row === slot.row;
     const inColumn = (s: Slot) => s.column === slot.column && s.span === slot.span;
@@ -203,7 +219,8 @@ export function composeFigure(figure: Figure, datasets: readonly Dataset[], char
       const heading = headings[i]!;
       const target = `panel:${slot.panel.id}`;
       nodes.push(group([
-        ...heading.nodes, group(second[i]!.nodes, { dy: heading.height, target: `chart:${slot.panel.id}` })
+        ...heading.nodes, group(second[i]!.nodes, { dy: heading.height, target: `chart:${slot.panel.id}` }),
+        group(footnotes[i]!.nodes, { dy: heading.height + second[i]!.height })
       ], { dx: margin + slot.x, dy: y, target }));
       placed.push({ id: slot.panel.id, x: margin + slot.x, y, width: slot.width, height: rowHeights[row]! });
     });

@@ -52,6 +52,11 @@ export interface RoleDef {
   /** Normalised header names that mean this role on import. */
   aliases: readonly string[];
   help?: string;
+  /**
+   * Roles for the ends of an interval typed together with this value: with
+   * ['low', 'high'], "1.52 (1.20–1.90)" in this column fills all three.
+   */
+  interval?: readonly [string, string];
   /** Relative width of the column in the table. */
   width?: 'narrow' | 'normal' | 'wide';
 }
@@ -103,7 +108,7 @@ export function viewTable(dataset: Dataset, mapping: Mapping): TableView {
 
 /** A new table with one column per role, already mapped. */
 export function datasetFromRoles(
-  name: string, roles: readonly { role: string; name: string }[], rows: readonly (readonly string[])[], blankRows = 0
+  name: string, roles: readonly { role: string; name: string }[], rows: readonly (readonly string[])[]
 ): { dataset: Dataset; mapping: Mapping } {
   const columns = roles.map((r) => ({ id: newId('c'), name: r.name }));
   const mapping: Mapping = {};
@@ -113,7 +118,7 @@ export function datasetFromRoles(
     cells: Object.fromEntries(columns.map((c, i) => [c.id, values[i] ?? '']).filter(([, v]) => v !== ''))
   });
   return {
-    dataset: { id: newId('d'), name, columns, rows: [...rows.map(make), ...Array.from({ length: blankRows }, () => make([]))] },
+    dataset: { id: newId('d'), name, columns, rows: rows.map(make) },
     mapping
   };
 }

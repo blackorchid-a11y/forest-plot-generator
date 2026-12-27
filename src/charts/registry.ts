@@ -30,9 +30,9 @@ export function panelFromGallery(
   const chart = chartFor(entry.type);
   const spec = chart.spec.read({ ...chart.spec.default(), ...entry.sample.spec, ...(example ? entry.sample.wording : {}) });
   const rows = example ? entry.sample.rows.map((row) => row.map(String)) : [];
-  const { dataset, mapping } = datasetFromRoles(example ? 'Example data' : 'Data', entry.sample.columns, rows, example ? 0 : 12);
+  const { dataset, mapping } = datasetFromRoles(example ? 'Example data' : 'Data', entry.sample.columns, rows);
   return {
     dataset,
-    panel: { id: newId('p'), type: entry.type, title: '', datasetId: dataset.id, mapping, spec, span: 1, heightMm: null }
+    panel: { id: newId('p'), type: entry.type, title: '', note: '', datasetId: dataset.id, mapping, spec, span: 1, heightMm: null }
   };
 }

@@ -109,6 +109,11 @@ export interface ChartModule<S, R extends BaseResult> {
    * chart's own. "spec.*" and "cell.*" paths are handled by the app.
    */
   editText?: (spec: S, path: string, value: string) => S;
+  /**
+   * Settings worth keeping when this chart is made from the data of another,
+   * such as the measure when a funnel plot follows a forest plot.
+   */
+  adopt?: (from: Panel) => Partial<S>;
 }
 
 // The registry holds modules of many settings types; `any` stands for "the
@@ -120,6 +125,8 @@ export interface Panel {
   id: string;
   type: ChartType;
   title: string;
+  /** Small print under the graph. */
+  note: string;
   datasetId: string;
   mapping: Mapping;
   spec: unknown;
