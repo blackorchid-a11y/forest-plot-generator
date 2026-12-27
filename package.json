@@ -57,7 +57,9 @@
           ]
         }
       ],
-      "category": "public.app-category.medical"
+      "category": "public.app-category.medical",
+      "identity": "-",
+      "hardenedRuntime": false
     },
     "nsis": {
       "oneClick": false,

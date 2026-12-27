@@ -86,4 +86,6 @@ checks, then builds and tests both installers.
 To release: set `version` in `package.json`, date the entry in `CHANGELOG.md`, merge to
 `main`, and publish a GitHub Release with a new tag `vX.Y.Z` on `main`. The workflow builds
 the tag and attaches both installers. If attaching fails, run the workflow by hand with
-`release_tag` set to the tag. Installers are not signed. Never commit installers or `dist/`.
+`release_tag` set to the tag. Installers are not signed with a
+certificate; the macOS app has an ad-hoc signature (`identity: "-"`), without which macOS calls it
+damaged. Never commit installers or `dist/`.

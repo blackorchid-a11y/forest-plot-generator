@@ -54,6 +54,7 @@ interface, the drawing, the statistics and the exports are all new.
 - The figure said “OR” whatever the measure was, and the sample size was typed in but never shown.
 - PNG files carried no resolution, and SVG files no physical size.
 - Large figures could fail to export.
+- The Mac app had a broken signature, so macOS could call a downloaded copy “damaged”.
 
 ### Security
 - Electron 28, no longer supported, is replaced by Electron 45.

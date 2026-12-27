@@ -76,7 +76,10 @@ jobs:
 
     # After the upload, so that an installer can still be tried by hand when
     # something fails on this system only. It is not attached to a release then.
-    - name: End-to-end tests
+    - name: End-to-end tests of the packaged app
+      shell: bash
+      env:
+        E2E_APP: ${{ github.workspace }}/dist/win-unpacked/Forest Plot Generator.exe
       run: npm run test:e2e
 
     # Release runs only. GitHub turns the spaces in the file name into dots:
@@ -103,7 +106,25 @@ jobs:
         node-version: '24'
 
     - run: npm ci
+    # Without a Developer ID the app gets an ad-hoc signature. It must have one:
+    # macOS calls a downloaded app with a broken signature "damaged" and will not
+    # open it. electron-builder skips signing on pull requests unless told not to;
+    # there is no certificate here that could leak.
     - run: npm run build-mac
+      env:
+        CSC_FOR_PULL_REQUEST: 'true'
+    - name: Check the signature of the app inside each disk image
+      run: |
+        for image in dist/*.dmg; do
+          echo "$image"
+          hdiutil attach "$image" -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" > /dev/null
+          app="$RUNNER_TEMP/image/Forest Plot Generator.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign --display --verbose=2 "$app" 2>&1 | grep -E 'Identifier|Signature'
+          lipo -archs "$app/Contents/MacOS/Forest Plot Generator"
+          plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist"
+          hdiutil detach "$RUNNER_TEMP/image" > /dev/null
+        done
 
     - uses: actions/upload-artifact@v5
       with:
@@ -113,7 +134,9 @@ jobs:
 
     # After the upload, so that an installer can still be tried by hand when
     # something fails on this system only. It is not attached to a release then.
-    - name: End-to-end tests
+    - name: End-to-end tests of the packaged app
+      env:
+        E2E_APP: ${{ github.workspace }}/dist/mac-arm64/Forest Plot Generator.app/Contents/MacOS/Forest Plot Generator
       run: npm run test:e2e
 
     # Release runs only: Forest.Plot.Generator-<version>-arm64.dmg.
