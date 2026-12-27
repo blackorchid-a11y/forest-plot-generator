@@ -1,5 +1,5 @@
 import { ArrowRight, Search } from 'lucide-react';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { allCharts, allGalleryEntries, type AnyGalleryEntry, chartFor, panelFromGallery } from '@charts/registry';
 import { composeFigure } from '@core/figure/compose';
 import { DEFAULT_PAGE } from '@core/figure/types';
@@ -14,9 +14,11 @@ import { Button, Modal } from '@ui/index';
 // Every kind of graph, drawn by the same code that draws the user's own.
 
 const scenes = new Map<string, Scene>();
+const sceneKey = (entry: AnyGalleryEntry, widthMm: number) => `${entry.id}|${widthMm}`;
+const CARD_MM = 110;
 
 function exampleScene(entry: AnyGalleryEntry, widthMm: number): Scene {
-  const key = `${entry.id}|${widthMm}`;
+  const key = sceneKey(entry, widthMm);
   let scene = scenes.get(key);
   if (!scene) {
     const { panel, dataset } = panelFromGallery(entry, { example: true });
@@ -26,6 +28,36 @@ function exampleScene(entry: AnyGalleryEntry, widthMm: number): Scene {
     scenes.set(key, scene);
   }
   return scene;
+}
+
+// Pictures are drawn one after the other between other work, so that the start
+// screen is there at once however many graphs there are.
+const waiting: (() => void)[] = [];
+let drawing = false;
+function next(): void {
+  const work = waiting.shift();
+  drawing = work !== undefined;
+  if (!work) return;
+  work();
+  setTimeout(next);
+}
+
+function CardPicture({ entry }: { entry: AnyGalleryEntry }) {
+  const [scene, setScene] = useState(() => scenes.get(sceneKey(entry, CARD_MM)));
+  useEffect(() => {
+    if (scene) return undefined;
+    const work = () => setScene(exampleScene(entry, CARD_MM));
+    waiting.push(work);
+    if (!drawing) {
+      drawing = true;
+      setTimeout(next);
+    }
+    return () => {
+      const at = waiting.indexOf(work);
+      if (at >= 0) waiting.splice(at, 1);
+    };
+  }, [entry, scene]);
+  return scene ? <Picture scene={scene} id={entry.id} /> : null;
 }
 
 export function Picture({ scene, id }: { scene: Scene; id: string }) {
@@ -62,7 +94,7 @@ export function Gallery({ onChoose }: { onChoose: (entry: AnyGalleryEntry) => vo
             <div className="cards">
               {own.map((entry) => (
                 <button key={entry.id} type="button" className="card" onClick={() => onChoose(entry)}>
-                  <span className="card-picture"><Picture scene={exampleScene(entry, 110)} id={entry.id} /></span>
+                  <span className="card-picture"><CardPicture entry={entry} /></span>
                   <strong>{entry.name}</strong>
                   <span>{entry.blurb}</span>
                 </button>
