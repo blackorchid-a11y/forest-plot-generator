@@ -16,7 +16,7 @@ import { categoryPaints, type Paint, paintOf } from './colours';
 import type { CategoriesResult, GroupTest } from './compute';
 import type { CategoriesSpec } from './spec';
 import { makeStage, type Stage } from './stage';
-import { effectLine, effectText, pForms, testLine, valueTitle } from './text';
+import { EFFECT_NAMES, effectLine, effectText, pForms, testLine, valueTitle } from './text';
 
 /** `target` and `edit` of a category; groups use those of every graph with groups. */
 export const categoryTarget = (name: string): string => `category:${name}`;
@@ -146,11 +146,21 @@ export function categoriesLayout(result: CategoriesResult, spec: CategoriesSpec,
       room = pass > 2 ? Math.max(room, needed) : needed;
     }
   };
+  let stretched = false;
   // Brackets go first when the bars would become too small, then columns.
   for (;;) {
     const { plot } = settle();
     const flat = vertical && ctx.height !== null && plot.height < ctx.height * 0.3;
     const narrow = !vertical && plot.width < ctx.width * 0.24;
+    // A box around the graph also goes around what stands at the ends of the bars, where the axis can be longer.
+    if (spec.boxed && room > 0 && !stretched) {
+      const length = vertical ? plot.height : plot.width;
+      const longest = Math.max(...highest);
+      valueAxisSpec.request.values = [...valueAxisSpec.request.values, longest / Math.max(0.4, 1 - (room + 4) / length)];
+      stretched = true;
+      room = 0;
+      continue;
+    }
     if (withBrackets && (room > most || flat || narrow)) withBrackets = false;
     else if (columns.length && narrow) dropColumn();
     else break;
@@ -175,6 +185,9 @@ export function categoriesLayout(result: CategoriesResult, spec: CategoriesSpec,
     warnings.push(`The P values do not fit ${vertical ? 'above' : 'beside'} the bars. Make the graph larger${spec.stars ? '' : ', show stars instead'}${spec.showP === 'pairs' ? ', or show one P for all groups' : ''}.`);
   }
   if (lines.length && !textBox && spec.textPlace !== 'auto' && spec.textPlace !== 'above') warnings.push('There is no room for the results in that corner, so they stand above the graph.');
+  if (effect === 'line' && spec.effect !== 'none' && !result.effects[0]![spec.effect]) {
+    warnings.push(`The ${EFFECT_NAMES[spec.effect].toLowerCase()} cannot be worked out, because the event happened to nobody or to everybody in a group.`);
+  }
   if (frame.namesCut) warnings.push(`There is no room for all names. ${vertical ? 'Let the bars run sideways, or make the graph wider' : 'Make the graph higher'}.`);
   if (highest.some((v) => v > (vertical ? frame.y : frame.x).max + 1e-9)) warnings.push('Some bars are longer than the axis you set.');
   const under: SceneNode[] = display === 'diverging'
@@ -212,7 +225,7 @@ function bracketsFor(result: CategoriesResult, spec: CategoriesSpec, stage: Stag
   // Between the groups along the axis, or within the bars of each outcome.
   const { centres, band } = stage;
   if (result.alongGroups) return make(result.tests[0]!, drawn.bars.map((b, i) => ({ across: centres[i]!, reach: Math.max(...b.map((x) => x.reach)) })), [centres[0]! - band / 2, centres.at(-1)! + band / 2]);
-  return result.tests.flatMap((test, i) => make(test, drawn.bars[i]!, [centres[i]! - band * 0.53, centres[i]! + band * 0.53]));
+  return result.tests.flatMap((test, i) => make(test, drawn.bars[i]!, [centres[i]! - band / 2, centres[i]! + band / 2]));
 }
 
 function textLines(result: CategoriesResult, spec: CategoriesSpec, ctx: LayoutContext, withTest: boolean, withEffect: boolean): string[] {
@@ -226,7 +239,10 @@ function textLines(result: CategoriesResult, spec: CategoriesSpec, ctx: LayoutCo
     }
   }
   const [effect] = result.effects;
-  if (withEffect && effect && spec.effect !== 'none') lines.push(effectLine(effect, spec.effect, spec.level, numbers));
+  if (withEffect && effect && spec.effect !== 'none') {
+    const line = effectLine(effect, spec.effect, spec.level, numbers);
+    if (line) lines.push(line);
+  }
   return lines;
 }
 

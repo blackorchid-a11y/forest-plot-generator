@@ -1,5 +1,5 @@
 import { resolveSeries, type Series } from '@core/chart/series';
-import { type FigureStyle, luminance, seriesColor, tint, usesPatterns } from '@core/style';
+import { type FigureStyle, luminance, PALETTES, seriesColor, tint, usesPatterns } from '@core/style';
 import type { CategoriesResult } from './compute';
 import type { CategoriesSpec } from './spec';
 
@@ -46,4 +46,8 @@ export function categoryPaints(result: Pick<CategoriesResult, 'allCategories' | 
   }));
 }
 
-export const paintOf = (series: Series, style: FigureStyle): Paint => ({ fill: series.color, hatch: usesPatterns(style) ? series.slot : 0 });
+/** Beyond the last colour of the palette they start again, told apart by a pattern. */
+export function paintOf(series: Series, style: FigureStyle): Paint {
+  const again = series.color === seriesColor(style, series.slot) ? Math.floor(series.slot / PALETTES[style.palette].colors.length) : 0;
+  return { fill: series.color, hatch: usesPatterns(style) ? series.slot : again };
+}

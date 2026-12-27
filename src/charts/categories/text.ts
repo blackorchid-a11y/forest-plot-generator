@@ -62,10 +62,10 @@ export function effectText(effect: Effect, kind: EffectKind, format: NumberForma
   return formatEstimate(value.value * scale, value.low * scale, value.high * scale, { decimals: kind === 'difference' ? 1 : 2 }, format);
 }
 
-/** "Risk ratio 1.45 (95% CI 1.10–1.90)" */
-export function effectLine(effect: Effect, kind: EffectKind, level: number, format: NumberFormat): string {
+/** "Risk ratio 1.45 (95% CI 1.10–1.90)"; null when it cannot be worked out. */
+export function effectLine(effect: Effect, kind: EffectKind, level: number, format: NumberFormat): string | null {
   const value = effect[kind];
-  if (!value) return `${EFFECT_NAMES[kind]} –`;
+  if (!value) return null;
   const [scale, decimals, unit] = kind === 'difference' ? [100, 1, '%'] : [1, 2, ''];
   const interval = formatInterval(value.low * scale, value.high * scale, { decimals, brackets: 'none' }, format);
   return `${EFFECT_NAMES[kind]} ${formatFixed(value.value * scale, decimals, format)}${unit} (${Math.round(level * 100)}%\u00A0CI\u00A0${interval})`;

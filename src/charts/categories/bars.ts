@@ -70,7 +70,13 @@ export function drawGrouped(slots: Segment[][], stage: Stage, result: Categories
       const stroke = { strokeWidth: style.dataWidth * 0.8, target };
       // The part of the interval that lies on the bar is drawn in a colour that shows there.
       const onBar = inkOn(segment.paint.fill);
-      if (low < end) nodes.push(stage.line(across, low, across, end, { ...stroke, stroke: onBar }), stage.line(across - cap, low, across + cap, low, { ...stroke, stroke: onBar }));
+      if (low < end) {
+        // On a pattern, a band of the plain colour keeps the lines apart.
+        const band = { strokeWidth: stroke.strokeWidth + 2.4, stroke: segment.paint.fill, target };
+        for (const look of segment.paint.hatch ? [band, { ...stroke, stroke: onBar }] : [{ ...stroke, stroke: onBar }]) {
+          nodes.push(stage.line(across, low, across, end, look), stage.line(across - cap, low, across + cap, low, look));
+        }
+      }
       if (reach > end) nodes.push(stage.line(across, end, across, reach, { ...stroke, stroke: style.ink }));
       if (stage.out(100 * cell.interval!.high) <= stage.end + 0.01) nodes.push(stage.line(across - cap, reach, across + cap, reach, { ...stroke, stroke: style.ink }));
     }
