@@ -84,6 +84,8 @@ test('saving, opening and recovering', async (t) => {
     await d.saveAs(join(folder, 'converted.medfig'));
     await d.page.keyboard.press('ControlOrMeta+s');
     await d.until(() => stat(join(folder, 'converted.medfig')).then(() => true, () => false), 'the new file');
+    // The file is there a moment before the window hears of it, and until then leaving asks a question.
+    await d.page.locator('[title="Unsaved changes"]').waitFor({ state: 'detached' });
     assert.equal(await readFile(old, 'utf8'), text);
   });
 

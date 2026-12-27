@@ -21,7 +21,7 @@ test('working in the table and the figure', async (t) => {
     assert.match(await d.figure(), /31 ?\/148/);
     await page.keyboard.press('ControlOrMeta+z');
     assert.equal(await d.text(0, 1), '21');
-    await page.keyboard.press('ControlOrMeta+y');
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+z' : 'Control+y');
     assert.equal(await d.text(0, 1), '31');
     await page.keyboard.press('ControlOrMeta+z');
   });
