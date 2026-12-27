@@ -6,18 +6,18 @@ test('diagnosis', { skip: process.platform === 'darwin' }, async (t) => {
   const d = await launch(await workFolder(t));
   const { page } = d;
   const state = async (label) => {
-    const window = await d.app.evaluate(({ BrowserWindow, screen }) => {
-      const w = BrowserWindow.getAllWindows()[0];
-      return { menu: w.isMenuBarVisible(), focused: w.isFocused(), maximized: w.isMaximized(), bounds: w.getBounds(), content: w.getContentBounds(), scale: screen.getPrimaryDisplay().scaleFactor, cursor: screen.getCursorScreenPoint() };
-    });
     const inside = await page.evaluate(() => {
       const heads = [...document.querySelectorAll('[data-row-head]')].slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().y));
       const events = window.seen ?? [];
       window.seen = [];
-      return { size: [innerWidth, innerHeight, devicePixelRatio], heads, events };
+      const grid = document.querySelector('[data-row-head]').closest('.grid');
+      const box = grid.getBoundingClientRect();
+      const under = document.elementFromPoint(12, heads[0] + 14);
+      const undo = [...document.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? '').filter((l) => /^(Undo|Redo)/.test(l));
+      return { heads, grid: [box.top, box.bottom, grid.scrollTop], under: `${under?.tagName} ${under?.className}`, undo, active: document.activeElement?.className, events };
     });
     const order = await Promise.all([0, 1, 2, 3].map((i) => d.text(i, 0)));
-    console.error(`DIAG ${label} ${JSON.stringify({ window, ...inside, order })}`);
+    console.error(`DIAG ${label} ${JSON.stringify({ ...inside, order })}`);
   };
   const drag = async (pause) => {
     const from = await page.locator('[data-row-head]').nth(0).boundingBox();
@@ -36,15 +36,22 @@ test('diagnosis', { skip: process.platform === 'darwin' }, async (t) => {
       window.addEventListener(type, (e) => window.seen.push([type, e.key ?? e.buttons ?? '', Math.round(e.clientX ?? 0), Math.round(e.clientY ?? 0), e.target?.className?.toString?.().slice(0, 20) ?? 'window'].join(' ')), true);
     }
   });
-  await state('start');
-  for (const pause of [0, 150]) {
-    await drag(pause); await state(`plain drag, pause ${pause}`);
-    await page.waitForTimeout(300); await state('a moment later');
-    await page.keyboard.press('ControlOrMeta+z'); await state('undone');
-  }
-  await d.cell(0, 0).click();
-  await page.keyboard.press('Alt+ArrowDown'); await state('Alt+Down');
-  await page.keyboard.press('ControlOrMeta+z'); await state('undone');
-  await drag(0); await state('drag after Alt'); await page.waitForTimeout(300); await state('a moment later');
+  const steps = async (pause) => {
+    const wait = () => (pause ? page.waitForTimeout(pause) : null);
+    await d.type(1, 1, 'abc'); await wait(); await state('typed abc');
+    await d.figure();
+    await page.locator('.notice-button').click();
+    await page.getByText('“abc” is not a number').waitFor(); await wait();
+    await page.keyboard.press('Escape'); await wait(); await state('notice closed');
+    await d.cell(5, 5).click(); await wait(); await state('clicked 5,5');
+    await page.keyboard.press('ControlOrMeta+z'); await wait(); await state('undone abc');
+    await d.cell(0, 0).click(); await wait(); await state('clicked 0,0');
+    await page.keyboard.press('Alt+ArrowDown'); await wait(); await state('Alt+Down');
+    await page.keyboard.press('ControlOrMeta+z'); await wait();
+    if (pause !== 1) await state('undone');
+    await drag(0); await state('DRAGGED'); await page.waitForTimeout(300); await state('a moment later');
+    await page.keyboard.press('ControlOrMeta+z');
+  };
+  for (const pause of [0, 1, 300, 0]) { console.error(`DIAG ======== pause ${pause}`); await steps(pause); }
   await d.close();
 });
