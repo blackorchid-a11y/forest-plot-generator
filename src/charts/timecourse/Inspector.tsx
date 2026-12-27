@@ -130,7 +130,7 @@ function Periods({ spec, set, example, ink }: Pick<Props, 'spec' | 'set'> & { ex
   return (
     <>
       {spec.periods.map((p, i) => (
-        <div key={i} className="item-list" role="group" aria-label={`Shaded period ${i + 1}`}>
+        <div key={i} role="group" style={{ display: 'contents' }} aria-label={`Shaded period ${i + 1}`}>
           <TextField label="From" value={p.from} placeholder="Start" onChange={(from) => change(i, { from })} />
           <TextField label="To" value={p.to} placeholder="End" onChange={(to) => change(i, { to })} />
           <TextField label="Name" value={p.label} placeholder="None" onChange={(label) => change(i, { label })} />

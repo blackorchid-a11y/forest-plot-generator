@@ -1,6 +1,6 @@
 import type { TimeResult } from './compute';
 import type { TimeSpec, TimeTest } from './spec';
-import { OVERALL_NAMES, TEST_NAMES } from './wording';
+import { OVERALL_NAMES, sentenceName, TEST_NAMES } from './wording';
 
 // What the settings offer, in words that fit the data.
 
@@ -12,18 +12,18 @@ export function testOptions(result: TimeResult, spec: TimeSpec): { value: TimeTe
   const none = { value: 'none' as const, label: 'No tests' };
   if (groups.length < 2) {
     return [
-      { value: 'auto', label: 't tests (automatic)', note: 'For paired values, analysis of variance for the whole course.' },
+      { value: 'auto', label: 'Paired t test', note: 'With analysis of variance for the whole course.' },
       ...(raw ? [{ value: 'rank' as const, label: 'Rank tests', note: 'Wilcoxon and Friedman, for skewed values.' }] : []), none
     ];
   }
   if (analysis.paired) {
     return [
-      { value: 'auto', label: all ? 'Repeated-measures ANOVA (automatic)' : 'Paired t test (automatic)' },
+      { value: 'auto', label: all ? 'Repeated-measures ANOVA' : 'Paired t test', note: 'For the same subjects in every group.' },
       { value: 'rank', label: all ? 'Friedman test' : 'Wilcoxon signed-rank test', note: 'Uses ranks; for skewed values.' }, none
     ];
   }
   return [
-    all ? { value: 'auto', label: 'One-way ANOVA (automatic)' } : { value: 'auto', label: 'Welch’s t test (automatic)', note: 'Does not assume equal spread.' },
+    all ? { value: 'auto', label: 'One-way ANOVA', note: 'The usual choice. Assumes equal spread.' } : { value: 'auto', label: 'Welch’s t test', note: 'The usual choice. Does not assume equal spread.' },
     all ? { value: 'welch', label: 'Welch’s ANOVA', note: 'Does not assume equal spread.' } : { value: 'pooled', label: 'Student’s t test', note: 'Assumes equal spread.' },
     ...(raw ? [{ value: 'rank' as const, label: all ? 'Kruskal–Wallis test' : 'Mann–Whitney test', note: 'Uses ranks; for skewed values.' }] : []), none
   ];
@@ -37,6 +37,6 @@ export function usedTests({ analysis }: TimeResult): string {
   const plain = (name: string) => name.replace(/\*/g, '');
   const each = [...new Set([...analysis.between, ...analysis.within].map((t) => plain(TEST_NAMES[t.id])))];
   return [
-    each.length ? `${each.join(' and ')} at each time` : '', analysis.overall?.terms.length ? `${OVERALL_NAMES[analysis.overall.id]} for the whole course` : ''
+    each.length ? `${each.join(' and ')} at each time` : '', analysis.overall?.terms.length ? `${sentenceName(OVERALL_NAMES[analysis.overall.id])} for the whole course` : ''
   ].filter(Boolean).join('; ');
 }

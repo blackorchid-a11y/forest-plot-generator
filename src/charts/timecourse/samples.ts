@@ -32,10 +32,10 @@ export const timeGallery: GalleryEntry<TimeSpec>[] = [
       + 'pharmacokinetics concentration',
     sample: {
       wording: {
-        x: axisOptions({ title: 'Weeks since randomisation' }), y: axisOptions({ title: 'Systolic blood pressure (mmHg)' }),
+        x: axisOptions({ title: 'Weeks since randomisation' }),
         periods: [{ from: '0', to: '12', label: 'Treatment', color: null }]
       },
-      columns: [{ role: 'group', name: 'Group' }, { role: 'id', name: 'Patient' }, { role: 'time', name: 'Week' }, { role: 'value', name: 'Systolic blood pressure' }],
+      columns: [{ role: 'group', name: 'Group' }, { role: 'id', name: 'Patient' }, { role: 'time', name: 'Week' }, { role: 'value', name: 'Systolic blood pressure (mmHg)' }],
       rows: PRESSURE.flatMap(([group, patients], g) => patients.flatMap((values, i) => values.map((v, t) => [group, `P${String(g * patients.length + i + 1).padStart(2, '0')}`, WEEKS[t]!, v])))
     }
   },
