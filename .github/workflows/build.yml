@@ -49,6 +49,7 @@ jobs:
 
     # These drive the real app, which needs a display.
     - name: End-to-end tests
+      timeout-minutes: 15
       run: xvfb-run -a --server-args="-screen 0 1600x1000x24" npm run test:e2e
 
   build-windows:
@@ -77,6 +78,7 @@ jobs:
     # After the upload, so that an installer can still be tried by hand when
     # something fails on this system only. It is not attached to a release then.
     - name: End-to-end tests of the packaged app
+      timeout-minutes: 15
       shell: bash
       env:
         E2E_APP: ${{ github.workspace }}/dist/win-unpacked/Forest Plot Generator.exe
@@ -135,6 +137,7 @@ jobs:
     # After the upload, so that an installer can still be tried by hand when
     # something fails on this system only. It is not attached to a release then.
     - name: End-to-end tests of the packaged app
+      timeout-minutes: 15
       env:
         E2E_APP: ${{ github.workspace }}/dist/mac-arm64/Forest Plot Generator.app/Contents/MacOS/Forest Plot Generator
       run: npm run test:e2e
