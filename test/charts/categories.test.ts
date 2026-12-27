@@ -88,6 +88,10 @@ describe('categories: reading the table', () => {
     expect(r.issues.map((i) => i.message)).toEqual([
       'Row 2: more patients with the event than in total.', 'Row 3: “x” is not a number of patients.', 'Row 4: “2.5” is not a number of patients.'
     ]);
+    // In a table, only the wrong cell is marked: the grid does that by itself, the issue is about the row.
+    const wide = categoriesCompute(tableOf(['label', 'count', 'count'], [['a', 'x', 3], ['b', 4, 5]]), spec({ input: 'table' }));
+    expect(wide.issues).toMatchObject([{ message: 'Row 1: “x” is not a number of patients.' }]);
+    expect(wide.issues[0]!.role).toBeUndefined();
     for (const input of ['raw', 'counts', 'table', 'events']) expect(compute(['category'], [], { input }).empty).toBeTruthy();
   });
 });
@@ -146,6 +150,12 @@ describe('categories: drawing', () => {
     expect(order({ sort: 'size' })).toEqual(['Grade 2', 'Grade 1', 'Grade 10']);
     expect(order({ sort: 'name' })).toEqual(['Grade 1', 'Grade 2', 'Grade 10']);
     expect(order({ categories: { order: ['Grade 1'], styles: {} } })).toEqual(['Grade 1', 'Grade 10', 'Grade 2']);
+  });
+
+  it('has no ticks at half a patient', () => {
+    const { scene } = drawChart('categories', { input: 'counts', measure: 'count' }, ['category', 'count'], [['a', 1], ['b', 2]]);
+    expect(texts(scene).filter((t) => /^\d/.test(t))).toEqual(expect.arrayContaining(['0', '1', '2']));
+    expect(texts(scene).some((t) => t.includes('.'))).toBe(false);
   });
 
   it('starts every axis at 0, whatever limits are asked for', () => {

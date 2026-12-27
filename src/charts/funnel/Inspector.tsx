@@ -124,7 +124,7 @@ export function FunnelInspector({ spec, set, result, style }: InspectorProps<Fun
       <Section title="Markers and key" targets={['row', 'legend']}>
         {!grouped && <ColorField label="Colour" value={spec.color} automatic={seriesColor(style, 0)} onChange={(color) => set({ color })} />}
         <SliderField label="Marker size" min={0.4} max={2.5} step={0.05} value={spec.markerScale} format={(v) => `${v.toFixed(2)}×`} onChange={(markerScale) => set({ markerScale })} />
-        <SelectField label="Key" value={spec.legend} options={LEGEND_POSITIONS} onChange={(legend) => set({ legend })} />
+        {(grouped || result.fill?.k0 || (canLimit && spec.contours)) && <SelectField label="Key" value={spec.legend} options={LEGEND_POSITIONS} onChange={(legend) => set({ legend })} />}
       </Section>
     </>
   );

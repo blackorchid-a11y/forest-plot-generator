@@ -27,12 +27,12 @@ interface Entry {
 
 const zeros = (rows: number, columns: number): number[][] => Array.from({ length: rows }, () => new Array<number>(columns).fill(0));
 
-/** Reads a number of patients; anything else becomes an issue. */
-function readCount(row: RowView, role: string, issues: Issue[], nth = 0): number | null {
+/** Reads a number of patients; anything else becomes an issue. With several columns of numbers it is an issue of the row, so that only the wrong cell is marked. */
+function readCount(row: RowView, role: string, issues: Issue[], nth?: number): number | null {
   const { value, bad } = row.number(role, nth);
   if (value !== null && value >= 0 && Number.isInteger(value)) return value;
   if (bad || value !== null) {
-    issues.push({ severity: 'warning', message: `Row ${row.index + 1}: “${row.text(role, nth)}” is not a number of patients.`, rowId: row.id, role });
+    issues.push({ severity: 'warning', message: `Row ${row.index + 1}: “${row.text(role, nth)}” is not a number of patients.`, rowId: row.id, ...(nth === undefined ? { role } : {}) });
   }
   return null;
 }

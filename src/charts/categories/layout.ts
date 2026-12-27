@@ -92,6 +92,13 @@ export function categoriesLayout(result: CategoriesResult, spec: CategoriesSpec,
       bounds: measure === 'count' ? [0, null] : display === 'diverging' ? [-100, 100] : [0, 100]
     }
   };
+  // Few patients: no ticks at half a patient.
+  const wholeTicks = () => {
+    const end = Math.ceil(Math.max(...valueAxisSpec.request.values));
+    if (measure !== 'count' || valueAxis.ticks.length || valueAxis.max !== null || end > 4) return;
+    valueAxisSpec.request = { ...valueAxisSpec.request, padding: 0, options: { ...valueAxisSpec.request.options, ticks: Array.from({ length: Math.max(1, end) + 1 }, (_, i) => i) } };
+  };
+  wholeTicks();
   const namesOf = alongGroups ? groupStyles : categoryStyles;
   // The names of one stand along the axis, those of the other in the key.
   const titles = [
@@ -158,6 +165,7 @@ export function categoriesLayout(result: CategoriesResult, spec: CategoriesSpec,
       const longest = Math.max(...highest);
       valueAxisSpec.request.values = [...valueAxisSpec.request.values, longest / Math.max(0.4, 1 - (room + 4) / length)];
       stretched = true;
+      wholeTicks();
       room = 0;
       continue;
     }
