@@ -294,15 +294,15 @@ export function rowsSize(
   const font = { family: style.font, size };
   const small = { family: style.font, size: sizes.small };
   const room = Math.max(most, ...labels.flatMap((l) => l.split(/\s+/)).map((w) => Math.min(measureText(w, font), most * 1.3)));
+  const under = sublabels.some(Boolean) ? lineHeight(sizes.small) : 0;
   const lines = labels.map((label) => {
     const wrapped = wrapText(label, font, room);
-    const fits = Math.max(1, Math.floor((band - (sublabels.length ? lineHeight(sizes.small) : 0)) / lineHeight(sizes.body)));
+    const fits = Math.max(1, Math.floor((band - under) / lineHeight(sizes.body)));
     return wrapped.length <= fits ? wrapped : [...wrapped.slice(0, fits - 1), truncateText(wrapped.slice(fits - 1).join(' '), font, room)];
   });
   const full = { family: style.font, size: sizes.body };
-  const under = sublabels.some(Boolean) ? lineHeight(sizes.small) : 0;
   const needed = lineHeight(sizes.body) * (Math.max(1, ...labels.map((l) => wrapText(l, full, room).length)) + 0.35) + under;
-  const sublines = band >= lineHeight(sizes.body) + lineHeight(sizes.small) ? sublabels.map((l) => [truncateText(l, small, room)]) : [];
+  const sublines = band >= lineHeight(sizes.body) + lineHeight(sizes.small) ? sublabels.map((l) => (l ? [truncateText(l, small, room)] : [])) : [];
   const widest = Math.max(0, ...lines.flat().map((l) => measureText(l, font)), ...sublines.flat().map((l) => measureText(l, small)));
   const titleLines = title.trim() ? wrapText(title, { family: style.font, size: sizes.body }, Math.max(height, 60)) : [];
   return {
