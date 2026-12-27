@@ -238,8 +238,8 @@ export function pairwiseTests(counts: Counts, test: 'chi' | 'fisher' | 'ordered'
     for (let b = a + 1; b < k; b += 1) {
       const t = counts.map((r) => [r[a]!, r[b]!]);
       if (test === 'fisher') {
-        // There can be many pairs, so each gets a part of the time of a single test.
-        const f = fisherTest(t, STEP_LIMIT / 4);
+        // The pairs share the time of a single test.
+        const f = fisherTest(t, STEP_LIMIT / Math.max(3, (k * (k - 1)) / 2));
         pairs.push({ a, b, p: f?.p ?? NaN, ...(f?.simulated ? { error: f.simulated.error } : {}) });
       } else pairs.push({ a, b, p: (test === 'chi' ? chiSquareTest : orderedTest)(t)?.p ?? NaN });
     }

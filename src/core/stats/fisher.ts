@@ -36,6 +36,12 @@ export function fisherTest(table: readonly (readonly number[])[], limit = STEP_L
   return result;
 }
 
+function logFactorials(most: number): Float64Array {
+  const lf = new Float64Array(most + 1);
+  for (let i = 0; i <= most; i += 1) lf[i] = logFactorial(i);
+  return lf;
+}
+
 interface Path {
   log: number;
   weight: number;
@@ -59,7 +65,7 @@ function exactP(lines: readonly number[][], limit: number): number | null {
   // Large lines first keeps the number of nodes down.
   const totals = lines.map(sum).sort((a, b) => b - a);
   const last = totals.length - 1;
-  const lf = Float64Array.from({ length: sum(totals) + 1 }, (_, i) => logFactorial(i));
+  const lf = logFactorials(sum(totals));
   const logCells = (cells: readonly number[]) => {
     let log = 0;
     for (let i = 0; i < cells.length; i += 1) log -= lf[cells[i]!]!;
@@ -166,32 +172,61 @@ function exactP(lines: readonly number[][], limit: number): number | null {
   return Math.min(1, p);
 }
 
-/** Random tables with the same margins, always the same ones for the same data. */
+/** Random tables with the same margins, always the same ones for the same data. The time does not depend on the number of patients. */
 function simulatedP(lines: readonly number[][]): FisherTest {
-  const width = lines[0]!.length;
   const totals = lines.map(sum);
-  const labels = Int32Array.from(lines[0]!.flatMap((_, i) => new Array<number>(sum(lines.map((l) => l[i]!))).fill(i)));
-  const observed = sum(lines.map((l) => l.reduce((s, c) => s - logFactorial(c), 0))) + SLACK;
+  const margin = lines[0]!.map((_, i) => sum(lines.map((l) => l[i]!)));
+  const lf = logFactorials(sum(totals));
+  const observed = sum(lines.map((l) => l.reduce((s, c) => s - lf[c]!, 0))) + SLACK;
   const random = seededRandom(20240607);
-  const cells = new Int32Array(width);
   let extreme = 0;
   for (let b = 0; b < SIMULATIONS; b += 1) {
+    const rest = [...margin];
+    let all = lf.length - 1;
     let log = 0;
-    let at = 0;
     for (const total of totals) {
-      cells.fill(0);
-      // One draw of a shuffle: each line takes the next `total` labels.
-      for (const end = at + total; at < end; at += 1) {
-        const j = at + Math.floor(random() * (labels.length - at));
-        const label = labels[j]!;
-        labels[j] = labels[at]!;
-        labels[at] = label;
-        cells[label]! += 1;
+      let left = total;
+      let others = all;
+      for (let i = 0; i < rest.length; i += 1) {
+        others -= rest[i]!;
+        const cell = drawCell(rest[i]!, others, left, lf, random);
+        rest[i]! -= cell;
+        left -= cell;
+        log -= lf[cell]!;
       }
-      for (const c of cells) log -= logFactorial(c);
+      all -= total;
     }
     if (log <= observed) extreme += 1;
   }
   const p = (extreme + 1) / (SIMULATIONS + 1);
   return { p, simulated: { tables: SIMULATIONS, error: Math.sqrt((p * (1 - p)) / SIMULATIONS) } };
+}
+
+/** How many of `draws` patients come from the first `own` and not from the `others`: one hypergeometric draw, searched outwards from the likeliest value. */
+function drawCell(own: number, others: number, draws: number, lf: Float64Array, random: () => number): number {
+  const least = Math.max(0, draws - others);
+  const most = Math.min(own, draws);
+  if (least === most) return least;
+  const mode = Math.max(least, Math.min(most, Math.floor(((own + 1) * (draws + 1)) / (own + others + 2))));
+  const ways = (n: number, k: number) => lf[n]! - lf[k]! - lf[n - k]!;
+  const peak = Math.exp(ways(own, mode) + ways(others, draws - mode) - ways(own + others, draws));
+  let u = random() - peak;
+  let [low, high, down, up] = [mode, mode, peak, peak];
+  while (u > 0 && (low > least || high < most)) {
+    if (low > least) {
+      down *= (low * (others - draws + low)) / ((own - low + 1) * (draws - low + 1));
+      low -= 1;
+      u -= down;
+      if (u <= 0) return low;
+    }
+    if (high < most) {
+      up *= ((own - high) * (draws - high)) / ((high + 1) * (others - draws + high + 1));
+      high += 1;
+      u -= up;
+      if (u <= 0) return high;
+    }
+    // Rounding can leave a crumb that no value takes up.
+    if (down + up < 1e-18) break;
+  }
+  return mode;
 }

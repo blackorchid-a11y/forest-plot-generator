@@ -81,6 +81,20 @@ describe('Fisher’s exact test', () => {
     expect(fisherTest(large.map((r) => [...r]))!.p).toBe(b.p);
   });
 
+  it('simulates close to R for every reference table, and in time for a million patients', () => {
+    for (const [name, r] of Object.entries(reference.tables as unknown as Record<string, Expected>)) {
+      const s = fisherTest(r.table, 0)!;
+      if (!s.simulated) continue;
+      expect(Math.abs(s.p - r.fisher), name).toBeLessThan(5 * Math.max(s.simulated.error, 1e-4));
+    }
+    const started = performance.now();
+    const million = fisherTest([[90000, 91000, 89000], [80000, 80500, 80300], [160000, 161000, 158200]])!;
+    expect(million.simulated).not.toBeNull();
+    // With so many patients the chi-square test is as good as exact.
+    expect(Math.abs(million.p - chiSquareTest([[90000, 91000, 89000], [80000, 80500, 80300], [160000, 161000, 158200]])!.p)).toBeLessThan(5 * Math.max(million.simulated!.error, 1e-4));
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
+
   it('needs two rows and two columns with data', () => {
     expect(fisherTest([[3, 4], [0, 0]])).toBeNull();
     expect(fisherTest([[3, 0], [2, 0]])).toBeNull();
