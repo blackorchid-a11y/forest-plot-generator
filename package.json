@@ -48,13 +48,31 @@
       ]
     },
     "mac": {
-      "target": "dmg",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
       "category": "public.app-category.medical"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
-    }
+    },
+    "extraFiles": [
+      {
+        "from": "src/assets/fonts",
+        "to": "licenses/fonts",
+        "filter": [
+          "*.txt",
+          "*.md"
+        ]
+      }
+    ]
   },
   "devDependencies": {
     "@tanstack/react-virtual": "^3.15.4",

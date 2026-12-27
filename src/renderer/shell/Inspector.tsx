@@ -4,7 +4,7 @@ import { type ReactNode, useMemo } from 'react';
 import { inspectors } from '@charts/inspectors';
 import { chartFor } from '@charts/registry';
 import type { BaseResult, Description, Panel } from '@core/chart/contract';
-import type { ComposedFigure } from '@core/figure/compose';
+import { type ComposedFigure, panelLetter } from '@core/figure/compose';
 import { findPreset, GENERAL_SIZES, JOURNALS } from '@core/figure/journals';
 import type { Figure } from '@core/figure/types';
 import type { NumberFormat } from '@core/format/numbers';
@@ -204,7 +204,9 @@ function PageTab({ figure }: { figure: Figure }) {
         <ul className="item-list">
           {figure.panels.map((p, i) => (
             <li key={p.id} className={`item-row ${p.id === panelId ? 'item-selected' : ''}`}>
-              <button type="button" className="item-name" onClick={() => selectPanel(p.id)}>{p.title || chartFor(p.type).name}</button>
+              <button type="button" className="item-name" onClick={() => selectPanel(p.id)}>
+                {figure.panels.length > 1 && <b>{panelLetter(i, 'upper')} </b>}{plainText(p.title) || chartFor(p.type).name}
+              </button>
               <IconButton label="Earlier" icon={<span className="glyph">↑</span>} disabled={i === 0} onClick={() => move(p.id, -1)} />
               <IconButton label="Later" icon={<span className="glyph">↓</span>} disabled={i === figure.panels.length - 1} onClick={() => move(p.id, 1)} />
               <IconButton label="Duplicate" icon={<Copy size={13} />} onClick={() => duplicatePanel(p.id)} />

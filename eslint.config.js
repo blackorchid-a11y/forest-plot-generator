@@ -2,7 +2,7 @@ const tseslint = require('typescript-eslint');
 const reactHooks = require('eslint-plugin-react-hooks');
 
 module.exports = tseslint.config(
-  { ignores: ['node_modules/**', 'dist/**', 'out/**', 'gallery-output/**'] },
+  { ignores: ['.claude/**', 'node_modules/**', 'dist/**', 'out/**', 'gallery-output/**'] },
   {
     files: ['src/**/*.{ts,tsx}', 'test/**/*.{ts,tsx}', 'e2e/**/*.ts', '*.mts'],
     extends: [...tseslint.configs.recommended],
