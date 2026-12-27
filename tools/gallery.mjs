@@ -1,5 +1,6 @@
 // Draws every example graph to PNG and SVG, to look at while working on one.
 //   node tools/gallery.mjs [name-filter] [--out dir] [--width 174] [--grey] [--font tinos]
+//     [--spec '{"level":0.9}'] (settings to change) [--name suffix] [--patterns]
 // Each picture is checked for overlapping or cut-off text as well.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -20,6 +21,9 @@ const out = resolve(option('out', 'gallery-output'));
 const widths = option('width', '174').split(',').map(Number);
 const font = option('font', 'arimo');
 const grey = flag('grey');
+const patterns = flag('patterns');
+const changes = JSON.parse(option('spec', '{}'));
+const suffix = option('name', '');
 const filter = args[0] ?? '';
 
 const core = resolve('src/core');
@@ -28,6 +32,7 @@ const server = await createServer({
   logLevel: 'warn',
   server: { middlewareMode: true, hmr: false, ws: false },
   appType: 'custom',
+  optimizeDeps: { noDiscovery: true, include: [] },
   resolve: { alias: { '@core': core, '@charts': resolve('src/charts') } }
 });
 const load = (path) => server.ssrLoadModule(path);
@@ -49,13 +54,14 @@ const page = await browser.newPage({ deviceScaleFactor: 2 });
 for (const entry of allGalleryEntries().filter((e) => e.id.includes(filter))) {
   for (const widthMm of widths) {
     const { panel, dataset } = panelFromGallery(entry, { example: true });
+    panel.spec = chartFor(panel.type).spec.read({ ...panel.spec, ...changes });
     const figure = {
       id: 'f', name: entry.name, title: '', page: { ...DEFAULT_PAGE, widthMm },
-      style: { ...DEFAULT_STYLE, font, ...(grey ? { palette: 'grey' } : {}) }, panels: [panel]
+      style: { ...DEFAULT_STYLE, font, patterns, ...(grey ? { palette: 'grey' } : {}) }, panels: [panel]
     };
     const composed = composeFigure(figure, [dataset], chartFor);
     const svg = sceneToSvg(composed.scene, { fonts: 'embedded', fontCss });
-    const name = `${entry.id}-${widthMm}${grey ? '-grey' : ''}`;
+    const name = `${entry.id}-${widthMm}${grey ? '-grey' : ''}${suffix && `-${suffix}`}`;
     writeFileSync(resolve(out, `${name}.svg`), svg);
     const scale = 96 / 72;
     await page.setViewportSize({ width: Math.ceil(composed.scene.width * scale), height: Math.ceil(composed.scene.height * scale) });

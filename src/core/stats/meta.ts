@@ -1,4 +1,5 @@
 import { chiSquareQuantile, chiSquareUpper, findRoot, logGamma, normalTwoSided, tQuantile, tTwoSided, Z95 } from './distributions';
+import { sum } from './summary';
 
 // Meta-analysis on the analysis scale: logs for ratios, raw units otherwise.
 // Method names and conventions follow the metafor package in R, which the tests
@@ -31,8 +32,6 @@ export interface TwoMeans {
   sd2: number;
   n2: number;
 }
-
-export const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0);
 
 /** How a study with an empty cell is handled: add this to every cell. */
 export const CONTINUITY = 0.5;
