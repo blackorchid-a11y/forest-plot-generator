@@ -141,7 +141,7 @@ function testNotes(tested: readonly GroupTest[], spec: CategoriesSpec, format: N
   if (simulated.length) notes.push(`P from ${formatCount(simulated[0]!.tables)} simulated tables; its standard error is ${formatSignificant(Math.max(...simulated.map((s) => s.error)), 1, format)}.`);
   if (has('trend')) notes.push('Groups are scored by their own numbers when their names are numbers, otherwise 1, 2, 3… in the order shown.');
   if (has('linear')) notes.push('Categories and groups are scored by their own numbers when their names are numbers, otherwise 1, 2, 3… in the order shown.');
-  if (has('ordered')) notes.push('Uses the order of the categories, with a correction for ties.');
+  if (has('ordered')) notes.push(`Uses the order of the categories, with a correction for ties.${tested.some((t) => t.outcome!.kind === 'ordered' && t.members.length === 2) ? ' The statistic is that of the Kruskal–Wallis test, which with two groups is the Mann–Whitney test without continuity correction.' : ''}`);
   const pair = tested.find((t) => t.outcome!.discordant)?.outcome!.discordant;
   if (pair) notes.push(`${formatCount(pair[0] + pair[1])} patients changed: ${formatCount(pair[0])} one way and ${formatCount(pair[1])} the other.`);
   return notes.join(' ');

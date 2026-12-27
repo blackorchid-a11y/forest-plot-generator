@@ -47,7 +47,7 @@ export function CategoriesInspector({ spec, set, result, style }: InspectorProps
   const several = result.allCategories.length > 1;
   const measures = !exclusive ? ['percent', 'count'] as const
     : display === 'stacked' && !alongGroups ? ['count', 'category', 'total'] as const
-      : display === 'stacked' ? ['percent', 'count', 'total'] as const
+      : display === 'stacked' ? ['count', 'total'] as const
         : grouped ? ['percent', 'count', 'category', 'total'] as const : ['percent', 'count'] as const;
   // Moving a name by hand means that the list decides about the order.
   const setCategories = (categories: SeriesSettings) => set({ categories, ...(categories.order === spec.categories.order ? {} : { sort: 'data' as const }) });

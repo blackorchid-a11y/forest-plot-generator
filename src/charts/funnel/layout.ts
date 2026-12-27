@@ -5,7 +5,7 @@ import { alongLine, type LabelRequest, placeLabels } from '@core/chart/pointLabe
 import { resolveSeries, type Series, seriesLegend } from '@core/chart/series';
 import { layoutFrameWithText, type Mark } from '@core/chart/statText';
 import { formatFixed } from '@core/format/numbers';
-import type { LegendEntry } from '@core/legend';
+import { LEGEND_MOVED, type LegendEntry } from '@core/legend';
 import { measureLong, measureShort, zFor } from '@core/meta/studies';
 import { band, group, line, marker, path, type Point, polyline, text } from '@core/scene/build';
 import type { SceneNode } from '@core/scene/types';
@@ -148,7 +148,7 @@ export function funnelLayout(result: FunnelResult, spec: FunnelSpec, ctx: Layout
   }
 
   // ------------------------------------------------------------------ names
-  const warnings: string[] = [];
+  const warnings: string[] = frame.legendMoved ? [LEGEND_MOVED] : [];
   const names: SceneNode[] = [];
   if (spec.labels !== 'none') {
     const inside = studies.filter((s) => s.label && (spec.labels === 'all' || s.outside) && x.contains(s.x) && y.contains(height(s)))

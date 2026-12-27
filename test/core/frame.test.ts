@@ -49,6 +49,7 @@ describe('the frame of a graph', () => {
     const entries = Array.from({ length: 4 }, (_, i): LegendEntry => ({ key: 'swatch', label: `Quite a long name for group ${i}`, color: '#000000' }));
     const frame = layoutFrame({ x: number([0, 1]), y: number([0, 1]), legend: { entries, position: 'inside-top-right' } }, { ...ctx, width: 130 });
     expect(frame.legendBox).toBeNull();
+    expect(frame.legendMoved).toBe(true);
     expect(frame.insets.bottom).toBeGreaterThan(40);
   });
 });

@@ -94,8 +94,9 @@ function orderCategories(tally: Tally, spec: CategoriesSpec, columns: readonly n
 function measureFor(spec: CategoriesSpec, display: CategoriesSpec['display'], alongGroups: boolean, exclusive: boolean): BarMeasure {
   if (!exclusive) return spec.measure === 'count' ? 'count' : 'percent';
   if (display === 'full' || display === 'diverging') return alongGroups ? 'percent' : 'category';
-  if (display === 'stacked' && !alongGroups && spec.measure === 'percent') return 'count';
-  if (display === 'stacked' && alongGroups && spec.measure === 'category') return 'percent';
+  // Percentages of the group on top of each other are the display "full".
+  if (display === 'stacked' && spec.measure === 'percent') return 'count';
+  if (display === 'stacked' && alongGroups && spec.measure === 'category') return 'count';
   return spec.measure;
 }
 

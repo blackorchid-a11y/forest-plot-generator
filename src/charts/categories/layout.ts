@@ -3,7 +3,7 @@ import { type CategoricalAxis, type Frame, type FrameSpec, layoutFrame, type Num
 import { resolveSeries, seriesTarget } from '@core/chart/series';
 import { layoutFrameWithText, type Mark } from '@core/chart/statText';
 import { formatCount } from '@core/format/numbers';
-import type { LegendEntry } from '@core/legend';
+import { LEGEND_MOVED, type LegendEntry } from '@core/legend';
 import { line, text } from '@core/scene/build';
 import { nodeBounds } from '@core/scene/bounds';
 import type { Rect, SceneNode } from '@core/scene/types';
@@ -176,11 +176,11 @@ export function categoriesLayout(result: CategoriesResult, spec: CategoriesSpec,
   // Bars seldom leave room for a key: on top of them it would be unreadable.
   if (key && beyond.some((n) => overlaps(key, nodeBounds(n, style.font)))) {
     const moved = categoriesLayout(result, { ...spec, legend: 'bottom' }, ctx);
-    return { ...moved, warnings: ['There is no room for the key inside the graph, so it stands below.', ...(moved.warnings ?? [])] };
+    return { ...moved, warnings: [LEGEND_MOVED, ...(moved.warnings ?? [])] };
   }
 
   // --------------------------------------------------------------- assembly
-  warnings.push(...drawn.warnings);
+  warnings.push(...(frame.legendMoved ? [LEGEND_MOVED] : []), ...drawn.warnings);
   if (placement === 'brackets' && (!withBrackets || brackets?.dropped)) {
     warnings.push(`The P values do not fit ${vertical ? 'above' : 'beside'} the bars. Make the graph larger${spec.stars ? '' : ', show stars instead'}${spec.showP === 'pairs' ? ', or show one P for all groups' : ''}.`);
   }

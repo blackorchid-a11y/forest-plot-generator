@@ -88,6 +88,8 @@ export interface Frame {
   front: SceneNode[];
   /** There is no room for all category names: some are shortened or left out. */
   namesCut: boolean;
+  /** The legend was too large for its place and stands below the graph. */
+  legendMoved: boolean;
   /** Where a legend inside the plotting area is, so that other text can avoid it. */
   legendBox: Rect | null;
   insets: Insets;
@@ -198,7 +200,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
   // A legend that is too large for its place beside or inside the graph goes below it.
   const tooLarge = position === 'right' ? legend.height > height - plot.y || width - left - right < width * 0.3
     : inside && (legend.height > plot.height * 0.8 || legend.width > plot.width * 0.8);
-  if (spec.legend && tooLarge) return layoutFrame({ ...spec, legend: { ...spec.legend, position: 'bottom' } }, ctx);
+  if (spec.legend && tooLarge) return { ...layoutFrame({ ...spec, legend: { ...spec.legend, position: 'bottom' } }, ctx), legendMoved: true };
 
   const [low, high] = [plot.y + plot.height, plot.y];
   const none: Domain = { type: 'linear', min: 0, max: 1, ticks: [] };
@@ -274,7 +276,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
 
   const insets = { left: plot.x, right: width - plot.x - plot.width, top: plot.y, bottom: height - base };
   return {
-    plot, x, y, centres, band, back, front, legendBox, namesCut: ('cut' in xLayout && xLayout.cut) || ('cut' in yLayout && yLayout.cut), insets, width, height,
+    plot, x, y, centres, band, back, front, legendBox, legendMoved: false, namesCut: ('cut' in xLayout && xLayout.cut) || ('cut' in yLayout && yLayout.cut), insets, width, height,
     finish: (data, unclipped = []) => ({
       width,
       height,

@@ -5,7 +5,7 @@ import { alongLine, type LabelRequest, placeLabels } from '@core/chart/pointLabe
 import { resolveSeries, type Series, seriesLegend, seriesTarget } from '@core/chart/series';
 import { layoutFrameWithText, type Mark } from '@core/chart/statText';
 import { formatPlain } from '@core/format/numbers';
-import type { LegendEntry } from '@core/legend';
+import { LEGEND_MOVED, type LegendEntry } from '@core/legend';
 import { band, circle, line, MARKER_SHAPES, path, type Point, polyline, text } from '@core/scene/build';
 import type { PathCommand, SceneNode } from '@core/scene/types';
 import { seriesColor, usesPatterns } from '@core/style';
@@ -146,7 +146,7 @@ export function scatterLayout(result: ScatterResult, spec: ScatterSpec, ctx: Lay
   if (spec.rug) over.push(...rug(dots, frame, opacity, style.axisWidth));
 
   // ------------------------------------------------------------------ names
-  const warnings: string[] = [];
+  const warnings: string[] = frame.legendMoved ? [LEGEND_MOVED] : [];
   const named = spec.labels ? shown.flatMap((p, i) => (p.label ? [{ p, dot: dots[i]! }] : [])) : [];
   if (named.length) {
     const requests = named.map(({ p, dot }): LabelRequest => ({ x: dot.x, y: dot.y, r: dot.size / 2, label: p.label }));
