@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { PointTest } from '@charts/timecourse/analysis';
+import { spread } from '@charts/shared/room';
+import { timecourse } from '@charts/timecourse';
 import { timeCompute, type TimeResult } from '@charts/timecourse/compute';
 import { type TimeSpec, timeSpec } from '@charts/timecourse/spec';
+import { axisPlace, parseTime, readTimes } from '@charts/timecourse/times';
+import { DEFAULT_STYLE } from '@core/style';
 import reference from '../reference/timecourse.json';
 import { expectClose } from '../stats/close';
 import { type Cells, tableOf } from '../support/figures';
@@ -98,5 +102,128 @@ describe('time course: tests against R', () => {
     same(r.analysis.between, conc.ratio, 'ratio');
     same(r.analysis.area!.tests, [conc.total], 'area');
     expect(r.analysis.area!.geometric).toBe(true);
+  });
+});
+
+describe('time course: times', () => {
+  it('reads numbers, units and words for the start', () => {
+    expect(parseTime('12')).toEqual({ value: 12, unit: null });
+    expect(parseTime('-0,5')!.value).toBe(-0.5);
+    expect(parseTime('Baseline')!.value).toBe(0);
+    for (const text of ['Week 4', '4 weeks', 'wk4', 'W4', 'semana 4']) expect(parseTime(text), text).toEqual({ value: 4, unit: 4 });
+    for (const text of ['After surgery', '', 'Visit 2', '4 to 6']) expect(parseTime(text), text).toBeNull();
+  });
+
+  it('sorts by time when it can and counts in the largest unit', () => {
+    const course = readTimes(['Week 12', 'Baseline', 'Week 4']);
+    expect(course.times.map((t) => t.name)).toEqual(['Baseline', 'Week 4', 'Week 12']);
+    expect(course).toMatchObject({ unit: 'Weeks', numeric: false, measurable: true });
+    expect(readTimes(['Day 7', 'Week 2']).times.map((t) => t.at)).toEqual([1, 2]);
+    expect(readTimes(['24', '0', '4'])).toMatchObject({ numeric: true, times: [{ name: '0' }, { name: '4' }, { name: '24' }] });
+  });
+
+  it('keeps the order of the table for other names', () => {
+    const course = readTimes(['Screening', 'After surgery', 'Baseline']);
+    expect(course.times.map((t) => t.name)).toEqual(['Screening', 'After surgery', 'Baseline']);
+    expect(course.measurable).toBe(false);
+  });
+
+  it('finds the place of a typed time, also between two others', () => {
+    const course = readTimes(['Baseline', 'Week 4', 'Week 12']);
+    expect(axisPlace('week 8', course, false)).toBe(8);
+    expect(axisPlace('8', course, true)).toBe(1.5);
+    expect(axisPlace('week 12', course, true)).toBe(2);
+    expect(axisPlace('week 50', course, true)).toBe(2.5);
+    expect(axisPlace('discharge', course, true)).toBeNull();
+    expect(axisPlace('Week 4', readTimes(['Screening', 'Week 4']), true)).toBe(1);
+  });
+});
+
+describe('time course: reading the table', () => {
+  const SHORT: Cells = [['A', 'p1', 0, 1], ['A', 'p1', 4, 3], ['A', 'p2', 0, 3], ['A', 'p2', 4, 7], ['B', 'p3', 0, 2], ['B', 'p3', 4, 2], ['B', 'p4', 0, 4], ['B', 'p4', 4, 5]];
+
+  it('reads rows, columns and published means into the same figure', () => {
+    const a = run(LONG, SHORT);
+    const b = run(['group', 'id', 'value', 'value'], [['A', 'p1', 1, 3], ['A', 'p2', 3, 7], ['B', 'p3', 2, 2], ['B', 'p4', 4, 5]], { input: 'wide' });
+    const c = run(['time', 'group', 'mean', 'sd', 'n'], a.cells.flatMap((row, g) => row.map((x, t) => [t * 4, 'AB'[g]!, x.moments!.mean, x.moments!.sd, x.n])), { input: 'summary' });
+    for (const r of [b, c]) {
+      expect(r.cells.map((row) => row.map((x) => x.shown!.value))).toEqual([[2, 5], [3, 3.5]]);
+      expectClose(r.analysis.between[0]!.p, a.analysis.between[0]!.p);
+    }
+    expect(b.course.times.map((t) => t.name)).toEqual(['value 2', 'value 3']);
+  });
+
+  it('treats a group or subject column that was left blank as absent', () => {
+    const r = run(LONG, [['', '', 0, 1], ['', '', 4, 3], ['', '', 4, 5]]);
+    expect(r).toMatchObject({ groups: [''], followed: false, issues: [] });
+    expect(r.cells[0]!.map((c) => c.n)).toEqual([1, 2]);
+  });
+
+  it('says which rows cannot be used, and why', () => {
+    const messages = (r: TimeResult) => r.issues.map((i) => i.message);
+    expect(messages(run(LONG, [['A', 'p1', 0, 1], ['A', 'p1', '', 2], ['', 'p2', 0, 3], ['A', 'p2', 0, 'x'], ['A', 'p1', 0, 2]]))).toEqual([
+      'Row 2: has no time, so it is left out.', 'Row 3: has no group, so it is left out.', 'Row 4: “x” is not a number.',
+      '1 subject has several values at one time. Their average is used.'
+    ]);
+    expect(messages(run(['time', 'mean', 'sd', 'n'], [[0, 1, 1, 9], [0, 2, 1, 9], [4, 2, '', '']], { input: 'summary' }))).toEqual([
+      'Row 2: 0 is already in the table, so this row is left out.', '4: N and SD are needed for error bars and tests.'
+    ]);
+    expect(messages(run(LONG, SHORT, { periods: [{ from: 'later', to: '', label: 'Drug' }, { from: '4', to: '0', label: '' }, { from: '', to: '', label: '' }] }))).toEqual([
+      'The shaded period “Drug” is not drawn: “later” is not a time on this axis.', 'A shaded period is not drawn, because it ends before it starts.'
+    ]);
+  });
+
+  it('counts changes from the chosen baseline and leaves out who has none', () => {
+    const r = run(LONG, [...SHORT, ['A', 'p5', 4, 9]], { change: 'difference' });
+    expect(r.subjects.map((s) => s.values)).toEqual([[0, 2], [0, 4], [0, 0], [0, 1]]);
+    expect(r.issues[0]!.message).toBe('1 subject has no baseline to count a change from and is left out.');
+    expect(run(LONG, SHORT, { change: 'percent', baseline: '4' }).subjects[0]!.values[0]).toBeCloseTo(-200 / 3, 10);
+    const alone = run(['group', 'time', 'value'], [['A', 0, 1], ['A', 4, 3]], { change: 'difference' });
+    expect(alone.change).toBe('none');
+    expect(alone.issues[0]!.message).toMatch(/need a column with the subjects/);
+  });
+
+  it('pairs groups in a crossover trial unless told not to', () => {
+    const rows: Cells = ['A', 'B'].flatMap((g, k) => [1, 2, 3, 4, 5].flatMap((i) => [0, 4, 8].map((t) => [g, `p${i}`, t, i * 2 + k * t * (1 + i / 10) + ((i * t) % 3)])));
+    expect(run(LONG, rows).analysis).toMatchObject({ paired: true, overall: { id: 'crossed' }, between: [{ id: 'pairedT' }, { id: 'pairedT' }] });
+    expect(run(LONG, rows, { paired: 'no' }).analysis).toMatchObject({ paired: false, overall: { id: 'mixed' }, between: [{ id: 'welch' }, { id: 'welch' }] });
+  });
+
+  it('explains an empty table, and a table in another shape', () => {
+    expect(run(LONG, []).empty).toMatch(/^Type or paste/);
+    expect(run(['value', 'value'], [[1, 2]]).empty).toMatch(/A column for each time/);
+    expect(run(LONG, SHORT, { groups: { order: [], styles: { A: { hidden: true }, B: { hidden: true } } } }).empty).toMatch(/^All groups are hidden/);
+  });
+});
+
+describe('time course: words', () => {
+  const words = (data: Course, changes: object = {}) => timecourse.describe(course(data, changes), spec(changes), { style: DEFAULT_STYLE });
+
+  it('name the exact tests, corrections and missing subjects', () => {
+    const { methods, legend, tables } = words(reference.three, { missing: 'complete', versus: 'control', auc: 'total', within: true });
+    for (const part of ['mixed analysis of variance', 'Greenhouse–Geisser', '22 subjects with complete data and left out 5', 'Each group was compared with Arm 1 at each time with Welch’s t test',
+      'Holm’s method (each group on its own)', 'trapezoidal rule', 'P < 0.05']) expect(methods).toContain(part);
+    expect(legend).toContain('standard error');
+    expect(legend).toContain('Arm 3 vs baseline (paired t test, Holm-adjusted)');
+    expect(words(reference.three, { versus: 'control', markAll: true }).legend).toMatch(/\* Arm 2 vs Arm 1; † Arm 3 vs Arm 1/);
+    expect(tables.map((t) => t.title)).toEqual([
+      'Values over time', 'Whole course: mixed ANOVA', 'Groups at each time', 'Compared with baseline: Arm 1', 'Compared with baseline: Arm 2', 'Compared with baseline: Arm 3',
+      'Area under the curve', 'Areas compared'
+    ]);
+  });
+
+  it('say what a change is counted from', () => {
+    const { tables, methods } = words(reference.two, { change: 'percent' });
+    expect(tables[0]!.title).toBe('Change from baseline, %');
+    expect(methods).toContain('percentage changes from each subject’s own value at baseline');
+  });
+});
+
+describe('spread', () => {
+  it('moves things apart as little as possible and within the limits', () => {
+    expect(spread([10, 50], [10, 10], 0, 100)).toEqual([10, 50]);
+    expect(spread([48, 50], [10, 10], 0, 100)).toEqual([44, 54]);
+    expect(spread([99, 98, 97], [10, 10, 10], 0, 100)).toEqual([95, 85, 75]);
+    expect(spread([1, 2], [10, 10], 0, 15)).toBeNull();
   });
 });

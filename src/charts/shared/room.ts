@@ -13,7 +13,10 @@ export interface Obstacle {
 
 /** The legend inside the plot is one more thing that brackets have to clear. */
 export function insideLegend(frame: Frame, entries: LegendEntry[], ctx: LayoutContext, position: string, upright = true): Obstacle {
-  const size = layoutLegend(entries, frame.width * 0.6, ctx, { column: true });
+  // The same two steps as in the frame: a legend wider than the plot wraps.
+  const wide = layoutLegend(entries, frame.width * 0.6, ctx, { column: true });
+  const most = frame.plot.width - ctx.sizes.body;
+  const size = wide.width > most ? layoutLegend(entries, most, ctx, { column: true }) : wide;
   if (!size.height) return { from: -1, to: -1, height: 0 };
   const pad = ctx.sizes.body;
   const { plot } = frame;

@@ -49,6 +49,7 @@ export function timeMethods(result: TimeResult, spec: TimeSpec, control: string,
       oneGroup: `The effect of time was tested with repeated-measures analysis of variance (ANOVA)${correction}.`,
       friedman: 'The effect of time was tested with the Friedman test, corrected for ties.'
     }[overall.id]);
+    if (result.change !== 'none') out.push('The baseline itself, where every change is 0, was not part of this analysis.');
     if (overall.incomplete) {
       out.push(`This analysis used the ${overall.used} subjects with complete data and left out ${overall.incomplete} with missing values.`);
     }

@@ -80,11 +80,10 @@ export function markRows(result: TimeResult, spec: TimeSpec): MarkRow[] {
   };
   add('between', between);
   add('within', within);
-  // Symbols go by question, so that they stay the same when a P value changes.
-  const several = rows.length > 1;
-  return rows.map((row, i) => ({
-    ...row, symbol: spec.marks === 'value' ? (several ? SYMBOLS[(i + 1) % SYMBOLS.length]! : '') : SYMBOLS[i % SYMBOLS.length]!, tests: row.tests.filter((t) => isMarked(t.p, spec))
-  })).filter((row) => row.tests.length);
+  const shown = rows.map((row) => ({ ...row, tests: row.tests.filter((t) => isMarked(t.p, spec)) })).filter((row) => row.tests.length);
+  return shown.map((row, i) => ({
+    ...row, symbol: spec.marks === 'stars' ? SYMBOLS[i % SYMBOLS.length]! : shown.length > 1 ? SYMBOLS[(i + 1) % SYMBOLS.length]! : ''
+  }));
 }
 
 export function markText(p: number, row: MarkRow, spec: TimeSpec, format: NumberFormat): string {

@@ -27,7 +27,7 @@ const MOST_TICKS = 14;
 export function timeLayout(result: TimeResult, spec: TimeSpec, ctx: LayoutContext): PanelLayout {
   const drawn = draw(result, spec, ctx);
   if (drawn) return drawn;
-  const legend = spec.legend === 'none' ? 'top' : spec.legend;
+  const legend = spec.legend === 'none' || spec.legend === 'right' ? 'top' : spec.legend;
   const again = draw(result, { ...spec, direct: false, legend }, ctx, true)!;
   return { ...again, warnings: [...again.warnings ?? [], 'The names do not fit beside the lines, so they are in a legend.'] };
 }
