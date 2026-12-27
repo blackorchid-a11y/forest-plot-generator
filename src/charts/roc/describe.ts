@@ -1,12 +1,12 @@
 import type { Description, LayoutContext, StatTable } from '@core/chart/contract';
 import { resolveSeries } from '@core/chart/series';
 import { formatCount, formatEstimate, formatFixed, formatPLabel, formatPValue, type NumberFormat } from '@core/format/numbers';
+import { withoutUnit } from '@core/format/units';
 import type { Measured } from '@core/stats/diagnostic';
 import type { RocPoint } from '@core/stats/roc';
 import { DEFAULT_STYLE } from '@core/style';
 import { plainText } from '@core/text/rich';
 import type { RocCurveResult, RocResult } from './compute';
-import { withoutUnit } from './data';
 import { plainLabel } from './legend';
 import { partialRange } from './resample';
 import type { RocSpec } from './spec';

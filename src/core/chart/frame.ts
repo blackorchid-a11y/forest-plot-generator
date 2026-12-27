@@ -1,5 +1,5 @@
 import {
-  categorySize, type CategoryLayout, drawCategoryAxis, drawXAxis, drawYAxis, xAxisSize, type XAxisLayout, yAxisSize
+  categorySize, type CategoryLayout, drawCategoryAxis, drawXAxis, drawYAxis, fittingTicks, xAxisSize, type XAxisLayout, yAxisSize
 } from '../axis/draw';
 import { type Domain, type DomainRequest, makeScale, resolveDomain, type Scale } from '../axis/scale';
 import { layoutLegend, type LegendEntry, type LegendLayout, type LegendPosition } from '../legend';
@@ -112,6 +112,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
   let right = Math.max(sizes.small * 0.8, spec.marginRight ?? 0, spec.below?.right ?? 0);
   if (position === 'right') right += legend.width + LEGEND_GAP * 2;
   right = Math.max(right, min.right ?? 0);
+  const margin = right;
 
   let left = Math.max(min.left ?? 0, spec.below?.left ?? 0, 20);
   let bottom = 30;
@@ -137,6 +138,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
     if (spec.x.kind === 'number') {
       xDomain = resolveDomain({ ...spec.x.request, count: spec.x.count ?? Math.min(9, Math.max(2, Math.round(plotWidth / TICK_SPACING.x))) });
       xLayout = xAxisSize(spec.x.title, plotWidth, ctx);
+      right = Math.max(margin, lastLabelOverhang(xDomain, plotWidth, spec.x.reversed ?? false, ctx));
     } else {
       const band = plotWidth / Math.max(1, spec.x.labels.length);
       const category = categorySize(spec.x.labels, band, spec.x.title, plotWidth, ctx);
@@ -182,7 +184,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
   }
   if (spec.x.kind === 'number') {
     front.push(...drawXAxis(x, base, xLayout as XAxisLayout, ctx, {
-      keep: spec.x.keep, edit: spec.x.edit, target: spec.x.target ?? 'axis.x'
+      keep: spec.x.keep, edit: spec.x.edit, target: spec.x.target ?? 'axis.x', pageWidth: width
     }));
   } else {
     front.push(...drawCategoryAxis(centres, plot.x, plot.x + plot.width, base, xLayout as CategoryLayout, ctx, {
@@ -231,6 +233,13 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
       nodes: [...back, group(data, { clip: plot }), ...unclipped, ...front]
     })
   };
+}
+
+/** Room that the outermost tick label of the x axis needs to the right of the plot. */
+function lastLabelOverhang(domain: Domain, plotWidth: number, reversed: boolean, ctx: LayoutContext): number {
+  const scale = reversed ? makeScale(domain, plotWidth, 0) : makeScale(domain, 0, plotWidth);
+  const font = { family: ctx.style.font, size: ctx.sizes.small };
+  return Math.max(0, ...fittingTicks(scale, ctx).map(({ value, label }) => scale.at(value) + measureText(label, font) / 2 - plotWidth + 0.5));
 }
 
 /** Widest label in a set, for sizing a margin that holds direct labels. */

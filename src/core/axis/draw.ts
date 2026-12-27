@@ -52,7 +52,8 @@ export function xAxisSize(title: string, width: number, ctx: DrawContext): XAxis
 /** Draws a horizontal numeric axis whose line is at y. */
 export function drawXAxis(
   scale: Scale, y: number, layout: XAxisLayout, ctx: DrawContext,
-  { keep, target = 'axis.x', edit, showLine = true }: { keep?: number; target?: string; edit?: string; showLine?: boolean } = {}
+  { keep, target = 'axis.x', edit, showLine = true, pageWidth }:
+  { keep?: number; target?: string; edit?: string; showLine?: boolean; pageWidth?: number } = {}
 ): SceneNode[] {
   const { style, sizes } = ctx;
   const nodes: SceneNode[] = [];
@@ -70,7 +71,10 @@ export function drawXAxis(
     nodes.push(text(scale.at(value), labelY, label, sizes.small, { anchor: 'middle', target }));
   }
   layout.titleLines.forEach((value, i) => {
-    nodes.push(text((scale.from + scale.to) / 2, labelY + sizes.small * 0.22 + TITLE_GAP + lineHeight(sizes.body) * (i + 0.78),
+    // Under a very narrow plot the title is wider than the axis, and must not run off the page.
+    const half = pageWidth === undefined ? 0 : measureText(value, { family: style.font, size: sizes.body }) / 2;
+    const centre = Math.max(half, Math.min((scale.from + scale.to) / 2, (pageWidth ?? Infinity) - half));
+    nodes.push(text(centre, labelY + sizes.small * 0.22 + TITLE_GAP + lineHeight(sizes.body) * (i + 0.78),
       value, sizes.body, { anchor: 'middle', target, edit: layout.titleLines.length === 1 ? edit : undefined }));
   });
   return nodes;

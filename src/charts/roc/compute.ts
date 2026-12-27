@@ -2,6 +2,7 @@ import type { BaseResult, Issue } from '@core/chart/contract';
 import { distinct, resolveSeries } from '@core/chart/series';
 import type { TableView } from '@core/data/dataset';
 import { typedDecimals } from '@core/data/parse';
+import { unitOf } from '@core/format/units';
 import { type Accuracy, testAccuracy } from '@core/stats/diagnostic';
 import { normalTwoSided } from '@core/stats/distributions';
 import {
@@ -12,7 +13,7 @@ import { areaOf, bootstrapBand, bootstrapInterval } from '@core/stats/rocBootstr
 import { sd } from '@core/stats/summary';
 import { DEFAULT_STYLE } from '@core/style';
 import { compareCurves, type Comparisons } from './compare';
-import { type CurveData, curveOver, diseaseName, unitOf } from './data';
+import { type CurveData, curveOver, diseaseName } from './data';
 import { type OutcomeClass, readOutcomes } from './outcome';
 import { partialRange, resample } from './resample';
 import { MAX_CURVES, type RocSpec } from './spec';

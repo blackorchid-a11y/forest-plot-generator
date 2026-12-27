@@ -1,7 +1,7 @@
 import type { DrawContext } from './axis/draw';
 import { group, line, marker, type MarkerShape, rect, text } from './scene/build';
 import type { SceneNode } from './scene/types';
-import { centreShift, lineHeight, measureText } from './text/measure';
+import { centreShift, lineHeight, measureText, wrapText } from './text/measure';
 
 export type LegendPosition = 'top' | 'bottom' | 'right' | 'inside-top-left' | 'inside-top-right'
   | 'inside-bottom-left' | 'inside-bottom-right' | 'none';
@@ -39,7 +39,7 @@ export interface LegendLayout {
 
 const KEY_GAP = 4;
 
-/** Lays entries out in rows no wider than maxWidth, or in one column. */
+/** Lays entries out in rows no wider than maxWidth, or in one column. A label too long for that is wrapped. */
 export function layoutLegend(
   entries: readonly LegendEntry[], maxWidth: number, ctx: DrawContext, { column = false } = {}
 ): LegendLayout {
@@ -52,20 +52,28 @@ export function layoutLegend(
   const keyWidth = (entry: LegendEntry) =>
     entry.key === 'line' || entry.key === 'line-marker' ? sizes.body * 2.1 : entry.key === 'swatch' ? sizes.body * 1.05 : sizes.body * 0.85;
 
-  const items = entries.map((entry) => ({ entry, width: keyWidth(entry) + KEY_GAP + measureText(entry.label, font) }));
+  const items = entries.map((entry) => {
+    const before = keyWidth(entry) + KEY_GAP;
+    const lines = wrapText(entry.label, font, Math.max(maxWidth - before, sizes.body * 3));
+    return { entry, lines, width: before + Math.max(...lines.map((l) => measureText(l, font))) };
+  });
   const nodes: SceneNode[] = [];
   let x = 0;
-  let row = 0;
+  let top = 0;
+  /** Lines in the tallest entry of the row so far. */
+  let tallest = 1;
   let widest = 0;
   // Columns line up when the entries share a common width and wrap.
   const total = items.reduce((sum, item) => sum + item.width + gap, -gap);
   const cell = total > maxWidth ? Math.max(...items.map((i) => i.width)) + gap : 0;
-  for (const { entry, width } of items) {
+  for (const { entry, lines, width } of items) {
     if (column ? nodes.length > 0 : x > 0 && x + width > maxWidth) {
       x = 0;
-      row += 1;
+      top += rowHeight * tallest;
+      tallest = 1;
     }
-    const y = rowHeight * (row + 0.5);
+    tallest = Math.max(tallest, lines.length);
+    const y = top + rowHeight * 0.5;
     const kw = keyWidth(entry);
     const parts: SceneNode[] = [];
     if (entry.key === 'line' || entry.key === 'line-marker') {
@@ -82,10 +90,10 @@ export function layoutLegend(
         fill: entry.fill ?? entry.color, fillOpacity: entry.fillOpacity, stroke: entry.color, strokeWidth: style.axisWidth
       }));
     }
-    parts.push(text(x + kw + KEY_GAP, y + shift, entry.label, sizes.body, { edit: entry.edit }));
+    lines.forEach((value, i) => parts.push(text(x + kw + KEY_GAP, y + rowHeight * i + shift, value, sizes.body, { edit: lines.length === 1 ? entry.edit : undefined })));
     nodes.push(group(parts, { target: entry.target ?? 'legend' }));
     widest = Math.max(widest, x + width);
     x += cell ? Math.max(cell, width + gap) : width + gap;
   }
-  return { width: widest, height: rowHeight * (row + 1), nodes };
+  return { width: widest, height: top + rowHeight * tallest, nodes };
 }
