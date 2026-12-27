@@ -33,13 +33,16 @@ export function AxisFields({ value, onChange, automaticTitle, logLabel, allowLog
         {wrongOrder && <p className="field-help field-problem">The start has to be below the end, so automatic limits are used.</p>}
         {value.scale === 'log' && value.min !== null && value.min <= 0 && <p className="field-help field-problem">A logarithmic axis has to start above 0.</p>}
       </div>
-      <TicksField value={value.ticks} onChange={(ticks) => set({ ticks })} />
+      <NumbersField label="Ticks at" value={value.ticks} onChange={(ticks) => set({ ticks })} />
       {grid && <SwitchField label="Gridlines" checked={value.grid} onChange={(on) => set({ grid: on })} />}
     </>
   );
 }
 
-function TicksField({ value, onChange }: { value: number[]; onChange: (value: number[]) => void }) {
+/** Several numbers in one box, with spaces between them. */
+export function NumbersField({ label, value, onChange, placeholder = 'Automatic', example = '0.5 1 2' }: {
+  label: string; value: number[]; onChange: (value: number[]) => void; placeholder?: string; example?: string;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
   const id = useId();
   const read = (text: string) => text.split(/[;\s]+|,\s+|,(?=\d+[.])/).filter(Boolean).map((t) => parseNumber(t).value);
@@ -47,15 +50,15 @@ function TicksField({ value, onChange }: { value: number[]; onChange: (value: nu
   const bad = parsed.includes(null);
   return (
     <div className="field">
-      <label htmlFor={id}>Ticks at</label>
+      <label htmlFor={id}>{label}</label>
       <div className="field-control">
-        <input id={id} type="text" placeholder="Automatic" aria-invalid={bad} value={draft ?? value.join('  ')} onChange={(e) => {
+        <input id={id} type="text" placeholder={placeholder} aria-invalid={bad} value={draft ?? value.join('  ')} onChange={(e) => {
           setDraft(e.target.value);
           const next = read(e.target.value);
           if (!next.includes(null)) onChange(next as number[]);
         }} onBlur={() => setDraft(null)} />
       </div>
-      {draft !== null && <p className={`field-help ${bad ? 'field-problem' : ''}`}>{bad ? 'Use numbers with spaces between them.' : 'Numbers with spaces between them, such as 0.5 1 2.'}</p>}
+      {draft !== null && <p className={`field-help ${bad ? 'field-problem' : ''}`}>{bad ? 'Use numbers with spaces between them.' : `Numbers with spaces between them, such as ${example}.`}</p>}
     </div>
   );
 }

@@ -61,6 +61,8 @@ export interface FrameSpec {
   boxed?: boolean;
   /** Equal length on both axes, as ROC curves and agreement plots use. */
   square?: boolean;
+  /** Keep the y title beside its axis when something else, such as the names in a risk table, widens the left margin. */
+  titleBesideAxis?: boolean;
 }
 
 export interface Frame {
@@ -183,7 +185,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
     }));
   }
   front.push(...drawYAxis(y, plot.x, yLayout, ctx, {
-    edit: spec.y.edit, target: spec.y.target ?? 'axis.y', titleX: spec.square ? undefined : 0
+    edit: spec.y.edit, target: spec.y.target ?? 'axis.y', titleX: spec.square || spec.titleBesideAxis ? undefined : 0
   }));
 
   let cursor = base + xLayout.height;
