@@ -5,7 +5,7 @@ All notable changes to the Forest Plot Generator will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [4.0.0] - Unreleased
+## [4.0.0] - 2026-12-27
 
 The app has been rebuilt from the ground up. It now makes nine kinds of medical figure, and the
 interface, the drawing, the statistics and the exports are all new.
