@@ -91,7 +91,7 @@ export function scatterDescribe(result: ScatterResult, spec: ScatterSpec, ctx: P
   const smooth = fitted.filter((s) => s.curve.loess);
   if (smooth.length) {
     tables.push({
-      title: 'LOESS', columns: ['', 'n', 'Span', 'Degree', 'Equivalent parameters', 'Residual SD'],
+      title: 'LOESS', columns: ['', 'n', 'Span', 'Degree', 'Effective parameters', 'Residual SD'],
       rows: smooth.map((s) => {
         const l = s.curve.loess!;
         return [label(s), formatCount(s.n), formatFixed(l.span, 2, format), String(l.degree), formatFixed(l.parameters, 1, format), formatSignificant(l.sigma, 3, format)];
@@ -112,7 +112,7 @@ export function scatterDescribe(result: ScatterResult, spec: ScatterSpec, ctx: P
   const logs = [result.logX && xName, result.logY && yName].filter((v): v is string => Boolean(v));
   const separate = result.sets.some((s) => s.group !== null) ? ', separately for each group' : '';
   if (spec.correlation !== 'none') methods.push(`The association between ${xName} and ${yName} was assessed with ${CORRELATION_NAMES[spec.correlation]}${separate}.`);
-  if (result.partial) methods.push(`A partial correlation was adjusted for ${result.partial.names.join(', ')}.`);
+  if (result.partial) methods.push(`A partial correlation (Pearson) was adjusted for ${result.partial.names.join(', ')}.`);
   if (spec.fit !== 'none' && fitted.length) {
     methods.push(`${FIT_METHOD[spec.fit]}${spec.fit === 'loess' ? ` with a span of ${formatFixed(spec.span, 2, format)} and local ${spec.loessDegree === 2 ? 'quadratic' : 'linear'} curves` : ''}${
       spec.fit === 'deming' ? `, with a ratio of error variances of ${formatSignificant(spec.errorRatio, 3, format)} and jackknife confidence intervals,` : ''}${

@@ -68,7 +68,7 @@ export function forestDescribe(result: ForestResult, spec: ForestSpec, ctx: Pick
             `${t(h.tau2)} (${t(h.tau2Low)} to ${t(h.tau2High)})`, t(Math.sqrt(h.tau2))
           ];
         }),
-        note: 'Intervals for τ² by the Q-profile method; those for I² follow from them.'
+        note: 'I² = (Q − df)/Q. The interval of τ² is by the Q-profile method, and that of I² follows from it.'
       });
     }
   }
@@ -102,7 +102,7 @@ export function forestDescribe(result: ForestResult, spec: ForestSpec, ctx: Pick
       : spec.analysis === 'cumulative' ? 'Pooled estimate after adding each study' : 'Rows',
     columns: ['Name', `${short} (${percent}% CI)`, ...(withP ? ['P'] : []), ...(weights ? ['Weight (%)'] : []), ...(named ? ['Section'] : [])],
     rows: result.sections.flatMap((s) => s.rows.map((r: ForestRow) => [
-      r.label, r.interval ? estimate(r.interval) : 'Not estimable',
+      r.label, r.interval ? estimate(r.interval) : r.reference ? 'Reference' : 'Not estimable',
       ...(withP ? [r.p === null ? '' : r.pBound ? `${r.pBound}${formatSignificant(r.p, 2, format)}` : formatPValue(r.p, format)] : []),
       ...(weights ? [r.weight === null || r.summary ? '' : formatFixed(r.weight, 2, format)] : []),
       ...(named ? [s.name] : [])
@@ -114,18 +114,23 @@ export function forestDescribe(result: ForestResult, spec: ForestSpec, ctx: Pick
   const methods: string[] = [];
   if (spec.input === 'counts') {
     methods.push(`${long}s with ${percent}% confidence intervals were calculated from the number of events and participants in each group.`);
-    if (rows.some((r) => r.counts && [r.counts.e1, r.counts.e2, r.counts.n1 - r.counts.e1, r.counts.n2 - r.counts.e2].includes(0)) && spec.measure !== 'PETO') {
-      methods.push('A continuity correction of 0.5 was applied to studies with an empty cell.');
+    const none = rows.filter((r) => r.counts && !r.effect).length;
+    if (rows.some((r) => r.counts && r.effect && [r.counts.e1, r.counts.e2, r.counts.n1 - r.counts.e1, r.counts.n2 - r.counts.e2].includes(0)) && spec.measure !== 'PETO') {
+      methods.push(`A continuity correction of 0.5 was applied to ${pooling && result.method === 'mh' ? 'the estimates of single studies with an empty cell; pooling used the original numbers' : 'studies with an empty cell'}.`);
     }
+    if (none) methods.push(`${none} ${none === 1 ? 'study' : 'studies'} without events, or with events in everybody, ${none === 1 ? 'gives' : 'give'} no estimate and ${none === 1 ? 'was' : 'were'} not pooled.`);
   } else if (spec.input === 'means') {
     methods.push(spec.measure === 'SMD'
       ? `Standardised mean differences (Hedges’ g) with ${percent}% confidence intervals were calculated from the mean, standard deviation and sample size of each group.`
       : `Mean differences with ${percent}% confidence intervals were calculated from the mean, standard deviation and sample size of each group.`);
   }
+  if (spec.input === 'estimates' && spec.typedLevel !== spec.level) {
+    methods.push(`The published ${Math.round(spec.typedLevel * 100)}% confidence intervals were converted to ${percent}%, assuming a normal distribution${result.ratio ? ' on the log scale' : ''}.`);
+  }
   if (pooling && result.overall) {
     methods.push(`Study estimates were pooled with ${METHOD_TEXT[result.method]}${result.overall.pooled.hartungKnapp ? ' and Hartung–Knapp confidence intervals' : ''}.`);
-    methods.push('Heterogeneity was assessed with Cochran’s Q and quantified with I² and τ².');
-    if (result.overall.prediction) methods.push(`A ${percent}% prediction interval shows the range in which the effect of a new, similar study is expected to lie.`);
+    methods.push('Heterogeneity was assessed with Cochran’s Q and quantified with I², calculated as (Q − df)/Q, and τ².');
+    if (result.overall.prediction) methods.push(`A ${percent}% prediction interval shows the range in which the effect of a new, similar study is expected to lie (t distribution with ${result.overall.pooled.k - (result.overall.pooled.hartungKnapp ? 1 : 2)} degrees of freedom).`);
     if (result.subgroupTest) methods.push('Subgroups were compared with a χ² test for the difference between their pooled estimates.');
     if (spec.analysis === 'leaveOneOut') methods.push('In a leave-one-out analysis the pooled estimate was recalculated omitting one study at a time.');
     if (spec.analysis === 'cumulative') methods.push('In a cumulative analysis studies were added one at a time in the order shown.');

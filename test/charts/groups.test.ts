@@ -170,6 +170,38 @@ describe('groups: choosing and running tests', () => {
     expect(run(['value', 'value'], wide, { input: 'wide', paired: 'yes' }).analysis.method).toBe('pairedT');
   });
 
+  it('does not count a heading without values as a group', () => {
+    const [control, a, b] = [[10, 12, 9, 14, 11, 13], [13, 15, 12, 17, 13, 16], [15, 14, 18, 17, 13, 19]];
+    const rows = control!.map((v, i) => ['', v, a![i]!, b![i]!]);
+    const four = run(['value', 'value', 'value', 'value'], rows, { input: 'wide' });
+    const term = four.analysis.overall!.terms[0]!;
+    expect([term.df1, term.df2]).toEqual([2, 15]);
+    expect(term.statistic).toBeCloseTo(7.19, 2);
+    expect(four.analysis.comparisons.map((c) => [c.a, c.b])).toEqual([[1, 2], [1, 3], [2, 3]]);
+    expect(four.analysis.comparisons.map((c) => c.p)).toEqual([expect.closeTo(0.078, 3), expect.closeTo(0.005, 3), expect.closeTo(0.37, 2)]);
+    expect(run(['value', 'value', 'value'], control!.map((v, i) => [v, a![i]!, '']), { input: 'wide' }).analysis.method).toBe('welch');
+    expect(run(['value', 'value', 'value', 'value'], rows, { input: 'wide', test: 'rank' }).analysis.overall!.id).toBe('kruskal');
+  });
+
+  it('pairs each chosen pair on its own', () => {
+    const drug = [[20, 18], [25, 22], [31, 29], [36, 33], [41, 38], [46, 44]];
+    const placebo = [[21, 21], [26, 27], [30, 30], [35, 36], [42, 41], [47, 48]];
+    const rows = [...drug, ...placebo].flatMap(([pre, post], i) => [[i < 6 ? 'Drug' : 'Placebo', pre!, i, 'Pre'], [i < 6 ? 'Drug' : 'Placebo', post!, i, 'Post']]);
+    const cell = (group: string, subgroup: string) => ({ group, subgroup });
+    const pairs = [{ a: cell('Drug', 'Pre'), b: cell('Drug', 'Post') }, { a: cell('Drug', 'Post'), b: cell('Placebo', 'Post') }];
+    const r = run([...LONG, 'id', 'subgroup'], rows, { compare: 'chosen', pairs, adjust: 'none' });
+    expect(r.analysis).toMatchObject({ method: 'pairedT', unpaired: 'welch' });
+    expect(r.analysis.comparisons.map((c) => c.pairs)).toEqual([6, null]);
+    expect(r.analysis.comparisons[0]!.p).toBeCloseTo(0.0001, 4);
+    expect(text(r, { compare: 'chosen', pairs, adjust: 'none' }).methods).toContain('Pairs of different subjects were compared with Welch’s t test');
+  });
+
+  it('warns about several values per subject and about reused numbers', () => {
+    const roles = [...LONG, 'id'];
+    expect(run(roles, [['A', 1, 1], ['A', 2, 1], ['A', 4, 2], ['B', 3, 3], ['B', 4, 3], ['B', 6, 4]]).issues.map((i) => i.message).join()).toContain('several values in one group');
+    expect(run(roles, [['A', 1, 1], ['A', 2, 2], ['B', 3, 1], ['B', 5, 2]]).issues.map((i) => i.message).join()).toContain('different people with the same number');
+  });
+
   it('uses only complete subjects in repeated measures, and says how many were left out', () => {
     const ref = anova.repeated.three;
     const roles = ['id', ...ref.rows[0]!.map(() => 'value')];
@@ -225,7 +257,7 @@ describe('groups: texts', () => {
     expect(d.methods).toContain('one-way analysis of variance (ANOVA)');
     expect(d.methods).toContain('Tukey’s test');
     expect(d.legend).toContain('Bars and error bars show the mean and standard deviation.');
-    expect(d.legend).toContain('* P < 0.05; ** P < 0.01');
+    expect(d.legend).toContain('\\* P < 0.05; \\*\\* P < 0.01');
     expect(d.alt).toMatch(/^Bar chart/);
   });
   it('names box and whisker definitions, pairs and journal style', () => {

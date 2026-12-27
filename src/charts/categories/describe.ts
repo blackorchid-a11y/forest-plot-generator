@@ -1,3 +1,4 @@
+import { limitText, lower, starKey } from '@charts/shared/wording';
 import type { Description, LayoutContext, StatTable } from '@core/chart/contract';
 import { distinct, seriesStyle } from '@core/chart/series';
 import { formatCount, formatFixed, formatInterval, formatPercent, formatPLabel, formatPValue, formatSignificant, type NumberFormat } from '@core/format/numbers';
@@ -5,10 +6,10 @@ import { checkExpected, cramersV } from '@core/stats/contingency';
 import { exactInterval, wilson } from '@core/stats/proportion';
 import { plainText } from '@core/text/rich';
 import type { CategoriesResult, GroupTest } from './compute';
-import { placementOf } from './layout';
+import { effectPlacement, placementOf } from './layout';
 import type { CategoriesSpec } from './spec';
 import type { TestKind } from './tests';
-import { effectText, share, statisticText, testName, valueTitle } from './text';
+import { EFFECT_NAMES, effectText, share, statisticText, testName, valueTitle } from './text';
 
 const list = (items: readonly string[]): string => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
@@ -40,9 +41,11 @@ export function categoriesDescribe(result: CategoriesResult, spec: CategoriesSpe
   }
   const odds = tested.find((t) => t.outcome!.odds)?.outcome!.odds;
   if (odds) {
+    const { comparison } = tested.find((t) => t.outcome!.odds)!;
+    const [base, other] = [groups[comparison.reference]!, groups[1 - comparison.reference]!];
     tables.push({
       title: 'Common odds ratio over the strata', columns: ['', `OR (${level}% CI)`],
-      rows: [[`${group(groups[0]!)} against ${group(groups[1]!)}`, `${formatFixed(odds.or, 2, format)} ${formatInterval(odds.low, odds.high, { decimals: 2 }, format)}`]], note: 'Mantel–Haenszel estimate.'
+      rows: [[`${group(other)} against ${group(base)}`, `${formatFixed(odds.or, 2, format)} ${formatInterval(odds.low, odds.high, { decimals: 2 }, format)}`]], note: `Mantel–Haenszel estimate. The event is “${category(result.event!)}”.`
     });
   }
   if (result.effects.length) {
@@ -87,8 +90,14 @@ export function categoriesDescribe(result: CategoriesResult, spec: CategoriesSpe
   if (interval) legend.push(`Error bars show ${level}% confidence intervals.`);
   if (placement !== 'none' && kinds.length) {
     const withPairs = placement === 'brackets' && spec.showP === 'pairs' && pairs.length > 0;
-    legend.push(`P values: ${list(withPairs ? distinct(pairs.map(({ p }) => testName(p.kind, 2))) : kinds.map(inSentence))}${withPairs ? ', adjusted by Holm’s method' : spec.adjust && tested.length > 1 ? ', adjusted by Holm’s method' : ''}.`);
-    if (spec.stars && placement !== 'line') legend.push('*, P < 0.05; **, P < 0.01; ***, P < 0.001; ns, not significant.');
+    legend.push(`P values: ${list(withPairs ? distinct(pairs.map(({ p }) => testName(p.kind, 2))) : kinds.map((k) => `${inSentence(k)}${groups.length > 2 ? ` across the ${groups.length} groups` : ''}`))}${withPairs ? ', adjusted by Holm’s method' : spec.adjust && tested.length > 1 ? ', adjusted by Holm’s method' : ''}.`);
+    if (spec.stars && placement !== 'line') legend.push(`ns, not significant (${limitText('≥', 0.05, format)}); ${starKey(format)}.`);
+  }
+  if (spec.effect !== 'none' && effectPlacement(result, spec) !== 'none') {
+    const { group: other, reference } = result.effects[0]!;
+    const name = lower(EFFECT_NAMES[spec.effect]);
+    legend.push(`The ${name} is ${result.event !== null && exclusive ? `for “${category(result.event)}”, ` : ''}${group(other)} against ${group(reference)}, with its ${level}% confidence interval.`);
+    methods.push(`Confidence intervals of the ${name} were calculated ${spec.effect === 'difference' ? 'by Newcombe’s method' : 'with the normal approximation on the log scale'}.`);
   }
 
   const most = groups.map((g, j) => {
@@ -141,7 +150,7 @@ function testNotes(tested: readonly GroupTest[], spec: CategoriesSpec, format: N
   if (simulated.length) notes.push(`P from ${formatCount(simulated[0]!.tables)} simulated tables; its standard error is ${formatSignificant(Math.max(...simulated.map((s) => s.error)), 1, format)}.`);
   if (has('trend')) notes.push('Groups are scored by their own numbers when their names are numbers, otherwise 1, 2, 3… in the order shown.');
   if (has('linear')) notes.push('Categories and groups are scored by their own numbers when their names are numbers, otherwise 1, 2, 3… in the order shown.');
-  if (has('ordered')) notes.push(`Uses the order of the categories, with a correction for ties.${tested.some((t) => t.outcome!.kind === 'ordered' && t.members.length === 2) ? ' The statistic is that of the Kruskal–Wallis test, which with two groups is the Mann–Whitney test without continuity correction.' : ''}`);
+  if (has('ordered')) notes.push(`Uses the order of the categories, with a correction for ties.${tested.some((t) => t.outcome!.kind === 'ordered' && t.members.length === 2) ? ' With two groups the Kruskal–Wallis test is the Mann–Whitney test; z is given without its sign and without continuity correction.' : ''}`);
   const pair = tested.find((t) => t.outcome!.discordant)?.outcome!.discordant;
   if (pair) notes.push(`${formatCount(pair[0] + pair[1])} patients changed: ${formatCount(pair[0])} one way and ${formatCount(pair[1])} the other.`);
   return notes.join(' ');

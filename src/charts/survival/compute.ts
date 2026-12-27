@@ -190,7 +190,8 @@ function meanDifferences({ groups, reference }: SurvivalResult, level: number): 
   return groups.flatMap((g, i) => {
     if (i === reference || !base || !g.mean) return [];
     const value = g.mean.value - base.value;
-    const se = Math.hypot(g.mean.se, base.se);
+    // A group without events has an unknown error, not none.
+    const se = g.mean.se > 0 && base.se > 0 ? Math.hypot(g.mean.se, base.se) : NaN;
     return [{ group: i, value, low: value - z * se, high: value + z * se, p: se > 0 ? normalTwoSided(value / se) : NaN }];
   });
 }

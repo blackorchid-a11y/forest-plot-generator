@@ -12,15 +12,15 @@ export const limitText = (relation: '<' | '≥', limit: number, format: NumberFo
   return `${plainText(format.pSymbol)} ${relation} ${value}`;
 };
 
-/** The threshold that goes with a confidence level: 0.05 for 95%. */
-export const thresholdText = (level: number, format: NumberFormat): string => limitText('<', Number((1 - level).toFixed(2)), format);
+/** The threshold that goes with a confidence level: 0.05 for 95%. Intervals of 90% do not make P < 0.1 a finding. */
+const threshold = (level: number): number => Math.min(0.05, Number((1 - level).toFixed(2)));
+export const thresholdText = (level: number, format: NumberFormat): string => limitText('<', threshold(level), format);
 
-/** What the stars mean. */
+/** What the stars mean. The backslashes keep them from being read as bold text. */
 export const starKey = (format: NumberFormat, symbol = '*'): string =>
-  [0.05, 0.01, 0.001, 0.0001].map((v, i) => `${symbol.repeat(i + 1)} ${limitText('<', v, format)}`).join('; ');
+  [0.05, 0.01, 0.001, 0.0001].map((v, i) => `${`\\${symbol}`.repeat(i + 1)} ${limitText('<', v, format)}`).join('; ');
 
-/** Significant at the level of the intervals: 0.05 for 95%. */
-export const isSignificant = (p: number, level: number): boolean => p < 1 - level - 1e-12;
+export const isSignificant = (p: number, level: number): boolean => p < threshold(level) - 1e-12;
 
 export const formatDf = (df: number, decimals: number, format: NumberFormat): string => formatFixed(df, Math.abs(df - Math.round(df)) < 1e-9 ? 0 : decimals, format);
 

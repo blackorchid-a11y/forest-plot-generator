@@ -12,6 +12,7 @@ import { acceptText, axisTitles, differenceText, equation, lineNames, multiple, 
 const VERDICT = {
   good: 'The limits of agreement and their confidence intervals lie within the acceptable difference.',
   limits: 'The limits of agreement lie within the acceptable difference, but their confidence intervals do not: more measurements are needed to be sure.',
+  unknown: 'The limits of agreement lie within the acceptable difference, but there are too few measurements for their confidence intervals.',
   outside: 'The limits of agreement go beyond the acceptable difference.'
 };
 
@@ -133,7 +134,8 @@ function methodsText(result: AgreementResult, spec: AgreementSpec, format: Numbe
   const log = spec.difference === 'ratio' ? ', worked out on the log scale and turned back' : '';
   out.push(`Agreement between ${a} and ${b} was assessed with the method of Bland and Altman, using the ${what}.`);
   if (result.method === 'percentile') {
-    out.push(`The limits of agreement are the centiles between which ${share}% of the differences lie, with ${level}% confidence intervals from the order of the values; the centre is the median.`);
+    const known = Number.isFinite(result.limits!.lower.low) && Number.isFinite(result.limits!.upper.high);
+    out.push(`The limits of agreement are the centiles between which ${share}% of the differences lie, ${known ? `with ${level}% confidence intervals from the order of the values` : 'without confidence intervals, for which there are too few values'}; the centre is the median.`);
   } else if (result.method === 'regression') {
     out.push(`The mean difference was modelled as a straight line on the size of the measurement${log}, and the ${share}% limits of agreement as that line ± ${z} standard deviations of the residuals${
       result.trend!.varying ? `, which were themselves modelled as a straight line on size (from the absolute residuals). Their ${level}% confidence intervals come from ${formatCount(LINE_REPLICATES)} bootstrap samples.`
@@ -163,7 +165,7 @@ function legendText(result: AgreementResult, spec: AgreementSpec, format: Number
   const middle = result.method === 'percentile' ? 'median difference' : spec.difference === 'ratio' ? 'mean ratio' : 'mean difference';
   const sds = result.method === 'percentile' ? `the centiles that hold ${share}% of the differences` : `mean ± ${multiple(spec, format)} SD`;
   out.push(`The solid line is the ${middle} and dashed lines are the ${share}% limits of agreement (${sds}).`);
-  if (spec.bands) out.push(`Shaded bands are ${Math.round(spec.level * 100)}% confidence intervals.`);
+  if (spec.bands && (result.curve || Number.isFinite(result.limits!.lower.low) || Number.isFinite(result.limits!.bias.low))) out.push(`Shaded bands are ${Math.round(spec.level * 100)}% confidence intervals.`);
   if (spec.zero) out.push(spec.difference === 'ratio' ? 'The thin grey line marks a ratio of 1.' : 'The thin grey line marks no difference.');
   if (spec.trend && !result.curve && result.trend) out.push('The shorter solid line is the regression of the difference on the size of the measurement.');
   if (result.acceptance) {

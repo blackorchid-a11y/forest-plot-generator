@@ -40,8 +40,8 @@ export function bracketed(analysis: Analysis, spec: GroupsSpec): Comparison[] {
 export const bracketText = (p: number, spec: GroupsSpec, format: NumberFormat): string =>
   (spec.bracketLabel === 'stars' ? stars(p) : spec.bracketLabel === 'value' ? formatPValue(p, format) : formatPLabel(p, format));
 
-export const methodName = ({ method, adjust }: Analysis): string =>
-  (method === null ? '' : METHOD_NAMES[method] + (adjust === 'joint' || adjust === 'none' ? '' : `, ${ADJUST_NAMES[adjust]}-adjusted`));
+export const methodName = ({ method, unpaired, adjust }: Analysis): string =>
+  (method === null ? '' : METHOD_NAMES[method] + (unpaired ? ` or ${METHOD_NAMES[unpaired]}` : '') + (adjust === 'joint' || adjust === 'none' ? '' : `, ${ADJUST_NAMES[adjust]}-adjusted`));
 
 export const termName = (term: TermId, { factors }: GroupsResult): string => (term === 'interaction' ? 'Interaction' : factors[term]);
 

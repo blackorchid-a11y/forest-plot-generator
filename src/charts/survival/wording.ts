@@ -58,9 +58,12 @@ export function intervalText({ low, high }: Pick<Estimate, 'low' | 'high'>, deci
   return joinInterval(formatFixed(low, decimals, format) || missing, formatFixed(high, decimals, format) || missing, format);
 }
 
+/** No interval can be worked out, as without any event. A median that has a value always has one. */
+const unknown = (e: Estimate): boolean => Number.isNaN(e.low) && Number.isNaN(e.high);
+
 /** "24.1 (18.0–NR)", or just "NR". */
 export const estimateText = (e: Estimate, decimals: number, format: NumberFormat, missing = NOT_REACHED): string =>
-  (Number.isNaN(e.value) ? missing : `${formatFixed(e.value, decimals, format)} (${intervalText(e, decimals, format, missing)})`);
+  (Number.isNaN(e.value) ? missing : unknown(e) ? formatFixed(e.value, decimals, format) : `${formatFixed(e.value, decimals, format)} (${intervalText(e, decimals, format, missing)})`);
 
 /** One decimal for times, none once they run into the hundreds and two below 1. */
 export const timeDecimals = (longest: number): number => (longest >= 200 ? 0 : longest < 2 ? 2 : 1);

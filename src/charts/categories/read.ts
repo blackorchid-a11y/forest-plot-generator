@@ -72,6 +72,7 @@ function readLong(table: TableView, { input, groups: settings }: CategoriesSpec,
     const category = row.text('category');
     const count = input === 'raw' ? 1 : readCount(row, 'count', issues);
     if (!category) missing += 1;
+    else if (input !== 'raw' && !row.text('count')) issues.push({ severity: 'warning', message: `Row ${row.index + 1}: the number of patients is missing, so the row is left out.`, rowId: row.id, role: 'count' });
     else if (count !== null) entries.push({ category, group: groups[i]!, count, stratum: strata[i]!, id: row.text('id') });
   });
   if (entries.length && missing) {
@@ -100,9 +101,9 @@ function pairUp(
     if (picks[j]! >= 0) repeated.add(id);
     else picks[j] = categories.indexOf(category);
   }
-  // Different patients in each group: the identifiers are only names.
+  // A few names in common are different patients with the same number, not a paired study.
   const complete = [...people.values()].filter((p) => !p.includes(-1));
-  if (!complete.length) return null;
+  if (!complete.length || complete.length * 2 < people.size) return null;
   if (repeated.size) {
     issues.push({ severity: 'warning', message: `${[...repeated].slice(0, 3).join(', ')}${repeated.size > 3 ? ` and ${repeated.size - 3} more` : ''} ${repeated.size > 1 ? 'have' : 'has'} more than one row in a group. The paired test uses the first.` });
   }
@@ -116,15 +117,29 @@ function pairUp(
   return [...patterns.values()];
 }
 
+/** A group without one of its numbers has no percentages: a blank cell is not a zero. */
 function readTable(table: TableView, { transposed }: CategoriesSpec, issues: Issue[]): Entry[] {
+  const left = new Set<string>();
   const columns = columnNames(table.columns('count'));
-  return table.rows.flatMap((row, i) => {
+  const filled = columns.map((_, k) => table.rows.some((row) => row.text('count', k)));
+  const entries = table.rows.flatMap((row, i) => {
     const name = row.text('label') || `Row ${i + 1}`;
+    const some = columns.some((_, k) => row.text('count', k));
     return columns.flatMap((column, k): Entry[] => {
-      const count = readCount(row, 'count', issues, k);
+      const wrong: Issue[] = [];
+      const count = readCount(row, 'count', wrong, k);
+      if (count === null && some && filled[k]) {
+        const group = transposed ? name : column;
+        left.add(group);
+        issues.push({
+          severity: 'warning', rowId: row.id, message: wrong[0] ? wrong[0].message.replace(/\.$/, `, so “${group}” is left out.`)
+            : `Row ${row.index + 1}: “${group}” has no number for “${transposed ? column : name}”, so its percentages are unknown and it is left out. Type 0 if there were none.`
+        });
+      }
       return count === null ? [] : [{ category: transposed ? column : name, group: transposed ? name : column, count, stratum: '' }];
     });
   });
+  return entries.filter((e) => !left.has(e.group));
 }
 
 /** A square table: rows are the first results, columns the second results of the same people. */
@@ -137,6 +152,7 @@ function readPaired(table: TableView, issues: Issue[]): Tally {
     if (from < 0) continue;
     columns.forEach((column, k) => {
       const n = readCount(row, 'count', issues, k);
+      if (n === null && !row.text('count', k)) issues.push({ severity: 'warning', message: `Row ${row.index + 1}: the number for “${column}” is missing and counts as 0.`, rowId: row.id, role: 'count' });
       if (n) pairs.push({ picks: [from, categories.indexOf(column)], n });
     });
   }
@@ -152,7 +168,12 @@ function readEvents(table: TableView, issues: Issue[]): Tally {
   const entries = table.rows.flatMap((row, i) => {
     const events = readCount(row, 'events', issues);
     const n = readCount(row, 'n', issues);
-    if (events === null || n === null) return [];
+    if (events === null || n === null) {
+      if ((events !== null && !row.text('n')) || (n !== null && !row.text('events'))) {
+        issues.push({ severity: 'warning', message: `Row ${row.index + 1}: ${n === null ? 'the total' : 'the number with the event'} is missing, so the row is left out.`, rowId: row.id, role: n === null ? 'n' : 'events' });
+      }
+      return [];
+    }
     if (events > n || n === 0) {
       issues.push({ severity: 'warning', message: `Row ${row.index + 1}: ${n === 0 ? 'the total is 0' : 'more patients with the event than in total'}.`, rowId: row.id, role: n === 0 ? 'n' : 'events' });
       return [];

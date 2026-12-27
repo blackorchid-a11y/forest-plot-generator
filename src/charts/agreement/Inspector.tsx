@@ -13,7 +13,8 @@ const LEVELS = [{ value: 0.9, label: '90%' }, { value: 0.95, label: '95%' }, { v
 const VERDICT = {
   good: 'The limits and their intervals lie within it.',
   limits: 'The limits lie within it, but not their intervals.',
-  outside: 'The limits go beyond it.'
+  outside: 'The limits go beyond it.',
+  unknown: 'The limits lie within it, but there are too few measurements for their confidence intervals.'
 };
 
 export function AgreementInspector({ spec, set, result, style, dataset, mapping }: InspectorProps<AgreementSpec, AgreementResult>) {

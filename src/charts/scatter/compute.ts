@@ -123,6 +123,13 @@ export function scatterCompute(table: TableView, spec: ScatterSpec): ScatterResu
       }));
     }
   } else result.sets = [analyse(null)];
+  if (shown.length > 1 && spec.correlation !== 'none') {
+    const slope = (own: readonly ScatterPoint[]) => (own.length < 3 ? 0 : Math.sign(correlationTest(own.map((p) => fx(p.x)), own.map((p) => fy(p.y)), 'pearson', spec.level)?.r ?? 0));
+    const together = slope(visible);
+    if (together && shown.every((g) => slope(visible.filter((p) => p.group === g)) === -together)) {
+      issues.push({ severity: 'warning', message: 'Within every group the relation runs the other way than in all points together. Report the groups separately.' });
+    }
+  }
 
   if (spec.fit !== 'none') {
     const without = result.sets.filter((s) => !s.curve);

@@ -200,7 +200,7 @@ function tau2Interval(effects: readonly Effect[], level: number): [number, numbe
   return [at(chiSquareQuantile(1 - alpha / 2, df)), at(chiSquareQuantile(alpha / 2, df))];
 }
 
-function heterogeneityOf(effects: readonly Effect[], q: number, tau2: number, level: number, fromTau: boolean): Heterogeneity | null {
+function heterogeneityOf(effects: readonly Effect[], q: number, tau2: number, level: number): Heterogeneity | null {
   const df = effects.length - 1;
   if (df < 1) return null;
   const { w, total } = weighted(effects, 0);
@@ -212,10 +212,10 @@ function heterogeneityOf(effects: readonly Effect[], q: number, tau2: number, le
     q,
     df,
     p: chiSquareUpper(q, df),
-    // With an estimated tau², I² is its share of the total variance; a common-
-    // effect analysis uses the classic (Q - df) / Q.
-    i2: fromTau ? share(tau2) : Math.max(0, (q - df) / q || 0),
-    h2: fromTau ? tau2 / typical + 1 : q / df,
+    // Higgins and Thompson's I², as RevMan gives it. It goes with the test of Q,
+    // also when tau² is estimated in another way.
+    i2: Math.max(0, (q - df) / q || 0),
+    h2: q / df,
     tau2,
     tau2Low,
     tau2High,
@@ -299,7 +299,7 @@ export function pool(effects: readonly Effect[], options: PoolOptions): Pooled |
     return {
       method, k, y: mh.y, se: mh.se, low: mh.y - z * mh.se, high: mh.y + z * mh.se, statistic, df: Infinity,
       p: normalTwoSided(statistic), hartungKnapp: false, weights: mh.weights,
-      heterogeneity: heterogeneityOf(effects, q, tauDL(effects), level, false), prediction: null
+      heterogeneity: heterogeneityOf(effects, q, tauDL(effects), level), prediction: null
     };
   }
 
@@ -325,7 +325,7 @@ export function pool(effects: readonly Effect[], options: PoolOptions): Pooled |
     p: knapp ? tTwoSided(statistic, df) : normalTwoSided(statistic),
     hartungKnapp: knapp,
     weights: w.map((x) => (100 * x) / total),
-    heterogeneity: heterogeneityOf(effects, cochranQ(effects), random ? tau2 : tauDL(effects), level, random),
+    heterogeneity: heterogeneityOf(effects, cochranQ(effects), random ? tau2 : tauDL(effects), level),
     prediction
   };
 }

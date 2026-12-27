@@ -101,7 +101,7 @@ function periodsOf(result: TimeResult, spec: TimeSpec): Period[] {
 function remark(result: TimeResult, spec: TimeSpec): void {
   const { analysis, cells, groups, course } = result;
   const note = (message: string) => result.issues.push({ severity: 'info', message });
-  if (analysis.paired) {
+  if (analysis.paired && spec.paired === 'auto') {
     note('The same subjects appear in several groups, so groups are compared within subjects. If these are different people with the same number, change “Same subjects”.');
   }
   const { overall } = analysis;

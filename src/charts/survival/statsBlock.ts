@@ -36,7 +36,9 @@ export interface Block {
 export function valueAt(outcome: Outcome, g: number, time: number, result: SurvivalResult, spec: SurvivalSpec): Estimate {
   if (time > result.groups[g]!.last) return { value: NaN, low: NaN, high: NaN };
   const rising = spec.kind === 'competing';
-  const point = pointAt(outcome.curves[g]!, time) ?? { value: rising ? 0 : 1, low: rising ? 0 : 1, high: rising ? 0 : 1 };
+  const point = pointAt(outcome.curves[g]!, time) ?? { value: rising ? 0 : 1, low: NaN, high: NaN, se: 0 };
+  // Before the first event the variance is 0, which is not a certain result but an unknown one.
+  if (!(Number.isFinite(point.se) && point.se! > 0) && (point.value === 0 || point.value === 1)) return { value: rising || spec.direction === 'survival' ? point.value : 1 - point.value, low: NaN, high: NaN };
   if (rising || spec.direction === 'survival') return point;
   return { value: 1 - point.value, low: 1 - point.high, high: 1 - point.low };
 }

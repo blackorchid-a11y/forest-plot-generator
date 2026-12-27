@@ -19,6 +19,16 @@ const table = () => tableOf(['x', 'y', 'group', 'size'], rows);
 const line = (r: ScatterResult, s: object = {}) => statLines(r, spec(s), (g) => g, DEFAULT_NUMBER_FORMAT).map(plainText);
 
 describe('scatter: analysis', () => {
+  it('has nothing to test in a flat line', () => {
+    const p = scatterCompute(tableOf(['x', 'y'], [1, 2, 3, 4, 5, 6, 7, 8].map((x) => [x, 0.1])), spec()).sets[0]!.curve!.polynomial!;
+    expect([p.f, p.p, p.r2]).toEqual([NaN, NaN, NaN]);
+  });
+
+  it('points out groups that run against the whole', () => {
+    const cells = [1, 2, 3, 4].flatMap((i) => [[i, 5 - i, 'a'], [i + 10, 25 - i, 'b']]);
+    expect(scatterCompute(tableOf(['x', 'y', 'group'], cells), spec()).issues.map((i) => i.message).join()).toContain('runs the other way');
+  });
+
   it('fits each group or all points together, as lm does', () => {
     const all = scatterCompute(tableOf(['x', 'y'], rows), spec());
     const fit = all.sets[0]!.curve!.polynomial!;

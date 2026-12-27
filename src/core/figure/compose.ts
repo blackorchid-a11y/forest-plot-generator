@@ -1,5 +1,6 @@
 import type { AnyChart, BaseResult, ChartType, Insets, LayoutContext, Panel, PanelLayout } from '../chart/contract';
 import { type Dataset, viewTable } from '../data/dataset';
+import { spellingIssues } from '../data/spelling';
 import { group, rect, text } from '../scene/build';
 import { mm, type Scene, type SceneNode } from '../scene/types';
 import { textSizes } from '../style';
@@ -29,7 +30,11 @@ const resultCache = new WeakMap<Dataset, WeakMap<object, WeakMap<object, BaseRes
 
 function safeCompute(panel: Panel, dataset: Dataset, charts: ChartLookup): BaseResult {
   try {
-    return charts(panel.type).compute(viewTable(dataset, panel.mapping), panel.spec);
+    const chart = charts(panel.type);
+    const table = viewTable(dataset, panel.mapping);
+    const result = chart.compute(table, panel.spec);
+    const spelling = result.empty ? [] : spellingIssues(table, chart.roles(panel.spec));
+    return spelling.length ? { ...result, issues: [...result.issues, ...spelling] } : result;
   } catch (error) {
     // A fault in one panel must not take the others, or the editor, with it.
     console.error('Panel calculation failed:', error);

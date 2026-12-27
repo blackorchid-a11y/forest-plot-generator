@@ -79,10 +79,12 @@ export function fitPolynomial(x: readonly number[], y: readonly number[], degree
     const se = sigma * Math.sqrt(quadratic(inverse, row));
     return { value, se, p: tTwoSided(value / se, df), low: value - t(level) * se, high: value + t(level) * se };
   });
+  // A flat line of equal values, but for rounding, has nothing to test.
+  if (spread <= 1e-24 * my ** 2 * n) [spread, residual] = [0, 0];
   const r2 = spread > 0 ? Math.max(0, 1 - residual / spread) : NaN;
-  const f = (spread - residual) / degree / (residual / df);
+  const f = spread > 0 ? (spread - residual) / degree / (residual / df) : NaN;
   return {
-    n, df, coefficients, r2, adjustedR2: 1 - ((1 - r2) * (n - 1)) / df, sigma, f, p: residual > 0 ? fUpper(f, degree, df) : 0,
+    n, df, coefficients, r2, adjustedR2: 1 - ((1 - r2) * (n - 1)) / df, sigma, f, p: !(spread > 0) ? NaN : residual > 0 ? fUpper(f, degree, df) : 0,
     at: (value, at = level) => {
       const row = powers(value);
       const centre = my + row.reduce((s, v, j) => s + v * b[j]!, 0);

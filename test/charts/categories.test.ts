@@ -80,7 +80,11 @@ describe('categories: reading the table', () => {
     const rows = reference.cmh.tables.flatMap((t, s) => t.flatMap((row, i) => row.map((n, j) => [NAMES[i]!, ARMS[j]!, n, `Centre ${s}`])));
     const o = compute(['category', 'group', 'count', 'stratum'], rows, { input: 'counts', test: 'cmh' }).tests[0]!.outcome!;
     expectClose(o.p, reference.cmh.plain.p);
-    expectClose(o.odds!.or, reference.cmh.plain.or);
+    // Of the second group against the first, as in the table of ratios.
+    expectClose(1 / o.odds!.or, reference.cmh.plain.or);
+    const other = compute(['category', 'group', 'count', 'stratum'], rows, { input: 'counts', reference: ARMS[1]! });
+    expect(other.tests[0]!.outcome!.kind).toBe('cmh');
+    expectClose(other.tests[0]!.outcome!.odds!.or, reference.cmh.plain.or);
   });
 
   it('reports what cannot be used and says what to do with an empty table', () => {
@@ -90,7 +94,8 @@ describe('categories: reading the table', () => {
     ]);
     // In a table, only the wrong cell is marked: the grid does that by itself, the issue is about the row.
     const wide = categoriesCompute(tableOf(['label', 'count', 'count'], [['a', 'x', 3], ['b', 4, 5]]), spec({ input: 'table' }));
-    expect(wide.issues).toMatchObject([{ message: 'Row 1: “x” is not a number of patients.' }]);
+    expect(wide.issues).toMatchObject([{ message: 'Row 1: “x” is not a number of patients, so “count 1” is left out.' }]);
+    expect(wide.groups).toEqual(['count 2']);
     expect(wide.issues[0]!.role).toBeUndefined();
     for (const input of ['raw', 'counts', 'table', 'events']) expect(compute(['category'], [], { input }).empty).toBeTruthy();
   });
@@ -192,10 +197,38 @@ describe('categories: drawing', () => {
   it('puts brackets between groups, and P for every outcome', () => {
     const rows = ['Placebo', '10 mg', '20 mg'].flatMap((g, j) => [['Response', g, 20 + 15 * j, 100], ['Remission', g, 10 + 6 * j, 100]]);
     const draw = (changes: object) => texts(drawChart('categories', { input: 'events', ...changes }, ['label', 'group', 'events', 'n'], rows).scene);
-    expect(draw({}).filter((t) => t.startsWith('P '))).toHaveLength(2);
+    expect(draw({}).filter((t) => t.startsWith('Overall P '))).toHaveLength(2);
     expect(draw({ showP: 'pairs' }).filter((t) => t.startsWith('P '))).toHaveLength(6);
     expect(draw({ showP: 'pairs', significantOnly: true }).filter((t) => t.startsWith('P ')).length).toBeLessThan(6);
     expect(draw({ showP: 'none' }).filter((t) => t.startsWith('P '))).toHaveLength(0);
+  });
+
+  it('does not take a blank cell for a zero', () => {
+    const r = categoriesCompute(tableOf(['label', 'count', 'count'], [['Mild', 10, 12], ['Moderate', 20, 18], ['Severe', '', 9]]), spec({ input: 'table' }));
+    expect(r.groups).toEqual(['count 2']);
+    expect(r.issues[0]!.message).toMatch(/“count 1” has no number for “Severe”/);
+  });
+
+  it('pairs patients only when most of them are in every group', () => {
+    const rows = [...Array.from({ length: 30 }, (_, i) => [i < 5 ? 'Yes' : 'No', 'Drug', i + 1]), ...Array.from({ length: 30 }, (_, i) => [i < 15 ? 'Yes' : 'No', 'Placebo', i + 30])];
+    const r = compute(['category', 'group', 'id'], rows, { input: 'raw' });
+    expect(r.paired).toBe(false);
+    expect(r.tests[0]!.p).toBeCloseTo(0.0062, 3);
+    const same = compute(['category', 'group', 'id'], rows.map(([c, g, id]) => [c!, g!, ((id as number) - 1) % 30]), { input: 'raw' });
+    expect(same.issues.some((i) => i.message.includes('compared with themselves'))).toBe(true);
+  });
+
+  it('gives ratios for “Yes”, and says what they are about', () => {
+    const rows = [['No', 'A', 20], ['Yes', 'A', 10], ['No', 'B', 10], ['Yes', 'B', 20]];
+    const drawn = drawChart('categories', { input: 'counts', effect: 'riskRatio', test: 'ordered', showStatistic: true }, ['category', 'group', 'count'], rows);
+    expect(texts(drawn.scene).join(' ')).toMatch(/Risk ratio 2\.00 .*for Yes, B vs A/);
+    expect(categories.describe(drawn.result as CategoriesResult, drawn.spec as CategoriesSpec, { style: DEFAULT_STYLE }).legend).toContain('The risk ratio is for “Yes”, B against A');
+  });
+
+  it('gives z for the Mann–Whitney test', () => {
+    const rows = [['Mild', 'A', 20], ['Fair', 'A', 10], ['Bad', 'A', 5], ['Mild', 'B', 10], ['Fair', 'B', 12], ['Bad', 'B', 15]];
+    const d = categories.describe(compute(['category', 'group', 'count'], rows, { input: 'counts', test: 'ordered' }), spec({ test: 'ordered' }), { style: DEFAULT_STYLE });
+    expect(d.tables[1]!.rows[0]![1]).toMatch(/^z = \d\.\d\d$/);
   });
 
   it('changes the name of a category or group typed into the figure', () => {

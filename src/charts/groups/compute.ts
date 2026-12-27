@@ -147,5 +147,8 @@ function remark(result: GroupsResult, spec: GroupsSpec): void {
     if (few.length) note('info', `${few.map(name).join('; ')}: too few different values for a violin, so the values are shown as dots.`);
   }
   const dropped = result.analysis.complete?.dropped ?? 0;
-  if (dropped) note('info', `${dropped} ${dropped === 1 ? 'subject was' : 'subjects were'} not measured every time and ${dropped === 1 ? 'is' : 'are'} left out of the paired tests.`);
+  if (dropped) note('info', `${dropped} ${dropped === 1 ? 'subject was' : 'subjects were'} not measured every time and ${dropped === 1 ? 'is' : 'are'} left out of the ${result.clustered && result.analysis.overall ? 'analysis of variance' : 'paired tests'}.`);
+  if ((result.pairing.groups || result.pairing.subgroups) && result.display !== 'lines' && spec.input === 'long' && spec.paired === 'auto' && result.analysis.method) {
+    note('info', 'The same subjects appear in several groups, so they are compared with themselves. If these are different people with the same number, change “Same subjects”.');
+  }
 }

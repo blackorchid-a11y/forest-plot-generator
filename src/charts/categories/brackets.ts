@@ -12,6 +12,8 @@ export interface Bracket {
   forms: string[];
   /** The text stays between these; further out it would run into the next comparison. */
   within: [number, number];
+  /** One result for everything it spans: a line without ends, which would point at two bars. */
+  overall?: boolean;
 }
 
 const GAP = 2.4;
@@ -45,7 +47,8 @@ export function drawBrackets(brackets: readonly Bracket[], stage: Stage, ctx: La
     const out = below + GAP + TICK;
     const stroke = { stroke: style.ink, strokeWidth: style.axisWidth, target: 'stats' };
     nodes.push(
-      stage.line(b.from, out, b.to, out, { ...stroke, cap: 'square' }), stage.line(b.from, out - TICK, b.from, out, stroke), stage.line(b.to, out - TICK, b.to, out, stroke)
+      stage.line(b.from, out, b.to, out, { ...stroke, cap: 'square' }),
+      ...(b.overall ? [] : [stage.line(b.from, out - TICK, b.from, out, stroke), stage.line(b.to, out - TICK, b.to, out, stroke)])
     );
     const at = out + (stage.vertical ? 0.6 : 2.4);
     nodes.push(...stage.label(middle, at, [value], { target: 'stats' }));

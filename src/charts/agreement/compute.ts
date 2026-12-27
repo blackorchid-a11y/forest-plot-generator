@@ -32,7 +32,7 @@ export interface Acceptance {
   /** Share of the points between the two. */
   within: number;
   /** good: the limits and their intervals lie inside; limits: only the limits do. */
-  verdict: 'good' | 'limits' | 'outside';
+  verdict: 'good' | 'limits' | 'unknown' | 'outside';
 }
 
 export interface Repeatability {
@@ -252,7 +252,8 @@ function accept(result: AgreementResult, spec: AgreementSpec): Acceptance | null
   const limits = lines.every((l) => inside(l.lower.value, l.upper.value));
   // Without an interval there is no certainty to claim.
   const good = lines.every((l) => inside(l.lower.low, l.upper.high));
-  return { low, high, within: result.points.filter((p) => inside(p.difference, p.difference)).length / result.points.length, verdict: good ? 'good' : limits ? 'limits' : 'outside' };
+  const known = lines.every((l) => Number.isFinite(l.lower.low) && Number.isFinite(l.upper.high));
+  return { low, high, within: result.points.filter((p) => inside(p.difference, p.difference)).length / result.points.length, verdict: good ? 'good' : !limits ? 'outside' : known ? 'limits' : 'unknown' };
 }
 
 /** Hints on whether these limits suit these data. */

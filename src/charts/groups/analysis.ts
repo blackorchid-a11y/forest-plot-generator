@@ -57,10 +57,12 @@ export interface Comparison {
 export interface Analysis {
   overall: { id: OverallId; terms: OverallTerm[] } | null;
   method: MethodId | null;
+  /** The test for pairs of different subjects, when other chosen pairs are of the same ones. */
+  unpaired: MethodId | null;
   /** 'none' also when there was only one comparison to make. */
   adjust: 'joint' | Adjustment;
   comparisons: Comparison[];
-  /** Whether the comparisons are of the same subjects. */
+  /** Whether all comparisons are of the same subjects. */
   paired: boolean;
   /** Subjects used in, and left out of, tests that need complete data. */
   complete: { used: number; dropped: number } | null;
@@ -69,7 +71,7 @@ export interface Analysis {
 }
 
 export const noAnalysis = (): Analysis =>
-  ({ overall: null, method: null, adjust: 'none', comparisons: [], paired: false, complete: null, spread: null });
+  ({ overall: null, method: null, unpaired: null, adjust: 'none', comparisons: [], paired: false, complete: null, spread: null });
 
 /** Cells to compare, as asked for in the settings. */
 function choosePairs(data: GroupsData, spec: GroupsSpec): Pair[] {
@@ -101,7 +103,21 @@ function corrected(term: TermId, t: WithinTerm | null, used: GroupsSpec['spheric
   }];
 }
 
+/** Leaves out groups and subgroups without any values: a heading alone is not a group. */
 export function analyse(data: GroupsData, pairing: Pairing, spec: GroupsSpec, geometric: boolean, issues: Issue[]): Analysis {
+  const used = data.cells.filter((c) => c.values.length || c.typed);
+  const groups = data.groups.filter((g) => used.some((c) => c.group === g));
+  const subgroups = data.subgroups.filter((s) => used.some((c) => c.subgroup === s));
+  if (groups.length === data.groups.length && subgroups.length === data.subgroups.length) return analyseFilled(data, pairing, spec, geometric, issues);
+  const kept = data.cells.map((_, i) => i).filter((i) => groups.includes(data.cells[i]!.group) && subgroups.includes(data.cells[i]!.subgroup));
+  const analysis = analyseFilled(
+    { ...data, groups, subgroups, cells: kept.map((i) => data.cells[i]!) },
+    { ...pairing, subjects: pairing.subjects.map((s) => ({ ...s, values: kept.map((i) => s.values[i]!) })) }, spec, geometric, issues
+  );
+  return { ...analysis, comparisons: analysis.comparisons.map((c) => ({ ...c, a: kept[c.a]!, b: kept[c.b]! })) };
+}
+
+function analyseFilled(data: GroupsData, pairing: Pairing, spec: GroupsSpec, geometric: boolean, issues: Issue[]): Analysis {
   const { cells, groups, subgroups } = data;
   if (spec.test === 'none' || cells.filter((c) => c.values.length || c.typed).length < 2) return noAnalysis();
   const f = geometric ? Math.log : (v: number) => v;
@@ -221,6 +237,37 @@ export function analyse(data: GroupsData, pairing: Pairing, spec: GroupsSpec, ge
     return d && { value: d.g, low: d.low === null ? null : d.low * d.unbias, high: d.high === null ? null : d.high * d.unbias };
   };
 
+  const pairedTest = (pair: Pair): { n: number; test: Found | null; effect: Comparison['effect']; normality: Comparison['normality'] } => {
+    // Three or more groups are all compared in the same, complete subjects.
+    const both = several && !clustered ? rows.map((r) => [r[pair[0]]!, r[pair[1]]!]) : completeRows(subjects, pair);
+    const d = pairDifferences(both.map((r) => r[1]!), both.map((r) => r[0]!));
+    if (rank) {
+      const test = rankResult(signedRank(d, own));
+      const changed = d.filter((v) => v !== 0).length;
+      return { n: d.length, test, normality: null, effect: test && { value: (4 * test.statistic) / (changed * (changed + 1)) - 1, low: null, high: null } };
+    }
+    const m = momentsOf(d);
+    const e = pairedD(m, many ? null : level);
+    return { n: d.length, test: meanResult(pairedT(m, own)), normality: shapiroWilk(d), effect: e && { value: e.d, low: e.low, high: e.high } };
+  };
+  const separate: MethodId = rank ? 'mannWhitney' : spec.test === 'pooled' ? 'student' : 'welch';
+  const separateTest = ([a, b]: Pair): { test: Found | null; effect: Comparison['effect'] } => {
+    const test = rank ? rankResult(mannWhitney(samples[b]!, samples[a]!, own)) : meanResult((separate === 'student' ? studentT : welchT)(moments[a]!, moments[b]!, own));
+    // For ranks: how much more often a value of the second group is the larger one.
+    const effect = test && (rank ? { value: (2 * test.statistic) / (samples[a]!.length * samples[b]!.length) - 1, low: null, high: null } : sizeOf([a, b]));
+    return { test, effect };
+  };
+
+  // Chosen pairs can be of both kinds: before and after in one arm, and one arm against the other.
+  if (!paired && pairs.some(pairedPair)) {
+    out.method = rank ? 'signedRank' : 'pairedT';
+    out.unpaired = separate;
+    const tests = pairs.map((pair) => (pairedPair(pair) ? pairedTest(pair) : { ...separateTest(pair), n: null, normality: null }));
+    const p = adjustP(tests.map((t) => t.test?.p ?? NaN), how);
+    tests.forEach((t, i) => { if (t.test) push(pairs[i]!, { ...t.test, p: p[i]!, pairs: t.n, effect: t.effect, normality: t.normality }); });
+    return out;
+  }
+
   if (paired) {
     const usesRanksOfAll = several && !clustered && rank;
     if (usesRanksOfAll) {
@@ -232,19 +279,7 @@ export function analyse(data: GroupsData, pairing: Pairing, spec: GroupsSpec, ge
       return out;
     }
     out.method = rank ? 'signedRank' : 'pairedT';
-    const tests = pairs.map((pair) => {
-      // Three or more groups are all compared in the same, complete subjects.
-      const both = several && !clustered ? rows.map((r) => [r[pair[0]]!, r[pair[1]]!]) : completeRows(subjects, pair);
-      const d = pairDifferences(both.map((r) => r[1]!), both.map((r) => r[0]!));
-      if (rank) {
-        const test = rankResult(signedRank(d, own));
-        const changed = d.filter((v) => v !== 0).length;
-        return { n: d.length, test, normality: null, effect: test && { value: (4 * test.statistic) / (changed * (changed + 1)) - 1, low: null, high: null } };
-      }
-      const m = momentsOf(d);
-      const e = pairedD(m, many ? null : level);
-      return { n: d.length, test: meanResult(pairedT(m, own)), normality: shapiroWilk(d), effect: e && { value: e.d, low: e.low, high: e.high } };
-    });
+    const tests = pairs.map(pairedTest);
     if (!out.complete && tests.length) out.complete = { used: tests[0]!.n, dropped: subjects.length - tests[0]!.n };
     const p = adjustP(tests.map((t) => t.test?.p ?? NaN), how);
     tests.forEach((t, i) => { if (t.test) push(pairs[i]!, { ...t.test, p: p[i]!, pairs: t.n, effect: t.effect, normality: t.normality }); });
@@ -270,17 +305,10 @@ export function analyse(data: GroupsData, pairing: Pairing, spec: GroupsSpec, ge
     if (mse > 0) pooledT(moments, mse, dfError, pairs, how, level).forEach((c, i) => { if (c) push(pairs[i]!, { ...c, effect: sizeOf(pairs[i]!) }); });
     return out;
   }
-  out.method = rank ? 'mannWhitney' : spec.test === 'pooled' ? 'student' : 'welch';
-  const tests = pairs.map(([a, b]) => (rank ? rankResult(mannWhitney(samples[b]!, samples[a]!, own))
-    : meanResult((out.method === 'student' ? studentT : welchT)(moments[a]!, moments[b]!, own))));
-  const p = adjustP(tests.map((t) => t?.p ?? NaN), how);
-  tests.forEach((t, i) => {
-    const pair = pairs[i]!;
-    if (!t) return;
-    // For ranks: how much more often a value of the second group is the larger one.
-    const effect = rank ? { value: (2 * t.statistic) / (samples[pair[0]]!.length * samples[pair[1]]!.length) - 1, low: null, high: null } : sizeOf(pair);
-    push(pair, { ...t, p: p[i]!, effect });
-  });
+  out.method = separate;
+  const tests = pairs.map(separateTest);
+  const p = adjustP(tests.map((t) => t.test?.p ?? NaN), how);
+  tests.forEach((t, i) => { if (t.test) push(pairs[i]!, { ...t.test, p: p[i]!, effect: t.effect }); });
   return out;
 }
 

@@ -1,6 +1,7 @@
 import type { BaseResult, Issue } from '@core/chart/contract';
 import { type SeriesSettings, seriesStyle } from '@core/chart/series';
 import type { TableView } from '@core/data/dataset';
+import { parseBinary } from '@core/data/parse';
 import { type TwoGroupEffects, twoGroupEffects } from '@core/stats/contingency';
 import { exactInterval, wilson } from '@core/stats/proportion';
 import { holm, type Interval, sum } from '@core/stats/summary';
@@ -72,6 +73,12 @@ function arrange(names: readonly string[], order: readonly string[]): string[] {
   return [...names].sort((a, b) => place(a) - place(b));
 }
 
+/** Which of two categories a ratio is about: "Yes" rather than "No", otherwise the first. */
+function likelyEvent([first, second]: readonly string[]): string {
+  const yes = [first!, second!].map(parseBinary);
+  return (yes[1] === true && yes[0] !== true) || (yes[0] === false && yes[1] !== false) || /^(no|not|without|non)\b/i.test(first!) ? second! : first!;
+}
+
 const labelOf = (settings: SeriesSettings, name: string) => seriesStyle(settings, name).label || name;
 
 function orderCategories(tally: Tally, spec: CategoriesSpec, columns: readonly number[]): string[] {
@@ -139,14 +146,15 @@ export function categoriesCompute(table: TableView, spec: CategoriesSpec): Categ
   // --------------------------------------------------- comparing the groups
   const rows = exclusive ? ordered : categories;
   const two = exclusive && rows.length === 2;
-  result.event = two ? (rows.includes(spec.event) ? spec.event : categories[0]!) : null;
+  result.event = two ? (rows.includes(spec.event) ? spec.event : likelyEvent(rows)) : null;
+  const reference = groups.includes(spec.reference) ? spec.reference : groups[0]!;
   const names = groups.map((g) => labelOf(spec.groups, g));
   const comparisons: Pick<GroupTest, 'category' | 'comparison' | 'members'>[] = exclusive
     ? [{
       category: null, members: groups.map((_, k) => k),
       comparison: {
         counts: rows.map((c) => columns.map((j) => countAt(c, j))), categories: rows.map((c) => labelOf(spec.categories, c)), groups: names, level: spec.level,
-        event: result.event === null ? 0 : rows.indexOf(result.event),
+        event: result.event === null ? 0 : rows.indexOf(result.event), reference: groups.indexOf(reference),
         pairs: tally.pairs?.map(({ picks, n }) => ({ picks: columns.map((j) => rows.indexOf(tally.categories[picks[j]!]!)), n })) ?? null,
         strata: tally.strata?.map((s) => rows.map((c) => columns.map((j) => s.counts[tally.categories.indexOf(c)]![j]!))) ?? null
       }
@@ -158,7 +166,7 @@ export function categoriesCompute(table: TableView, spec: CategoriesSpec): Categ
         category: c, members: known.map((j) => columns.indexOf(j)),
         comparison: {
           counts: [known.map((j) => countAt(c, j)), known.map((j) => totalAt(c, j) - countAt(c, j))], categories: [labelOf(spec.categories, c), 'without'],
-          groups: known.map((j) => names[columns.indexOf(j)]!), event: 0, pairs: null, strata: null, level: spec.level
+          groups: known.map((j) => names[columns.indexOf(j)]!), event: 0, reference: 0, pairs: null, strata: null, level: spec.level
         }
       };
     });
@@ -172,6 +180,14 @@ export function categoriesCompute(table: TableView, spec: CategoriesSpec): Categ
     const outcome = runTest(choice, comparison);
     return { category, comparison, members, outcome, p: outcome?.p ?? null, pairs: outcome ? runPairs(outcome.kind, comparison) : [] };
   });
+  if (tally.strata && result.tests.some((t) => t.outcome && t.outcome.kind !== 'cmh')) {
+    issues.push({ severity: 'info', message: (result.possible as readonly string[]).includes('cmh')
+      ? 'This test ignores the strata. The Cochran–Mantel–Haenszel test takes them into account.'
+      : 'The strata are ignored: only two groups with two categories can be compared within strata.' });
+  }
+  if (tally.pairs && spec.input === 'raw' && result.tests.some((t) => t.outcome)) {
+    issues.push({ severity: 'info', message: 'The same patients appear in every group, so they are compared with themselves. If these are different people with the same number, set the patient column to “Not used”.' });
+  }
   if (!exclusive && spec.adjust) {
     const adjusted = holm(result.tests.map((t) => t.p ?? NaN));
     result.tests.forEach((t, i) => { t.p = Number.isNaN(adjusted[i]!) ? null : adjusted[i]!; });
@@ -179,7 +195,6 @@ export function categoriesCompute(table: TableView, spec: CategoriesSpec): Categ
 
   // ------------------------------------------------ differences and ratios
   if (groups.length > 1 && !tally.pairs) {
-    const reference = groups.includes(spec.reference) ? spec.reference : groups[0]!;
     const base = columns[groups.indexOf(reference)]!;
     for (const c of result.event === null ? rows : [result.event]) {
       if (exclusive && !categories.includes(c) && result.event === null) continue;

@@ -1,4 +1,5 @@
 import { formatCount, formatEstimate, formatFixed, formatInterval, formatPercent, formatPLabel, formatPValue, type NumberFormat } from '@core/format/numbers';
+import { stars } from '@charts/shared/wording';
 import type { CategoriesResult, Cell, Effect } from './compute';
 import type { CategoriesSpec } from './spec';
 import type { TestKind, TestOutcome } from './tests';
@@ -18,11 +19,11 @@ const SHORT: Partial<Record<TestKind, string>> = {
 export const testName = (kind: TestKind, groups: number): string => (kind === 'ordered' && groups === 2 ? 'Mann–Whitney test' : TEST_NAMES[kind]);
 const shortName = (kind: TestKind, groups: number): string => SHORT[kind] ?? testName(kind, groups);
 
-/** "χ²(2) = 6.77" */
+/** "χ²(2) = 6.77". With two groups the Kruskal-Wallis statistic is the square of the Mann-Whitney z. */
 export function statisticText({ kind, statistic, df }: TestOutcome, format: NumberFormat): string {
   if (statistic === undefined) return '';
-  const symbol = kind === 'trend' ? '*z*' : kind === 'ordered' ? `*H*(${df})` : kind === 'cochranQ' ? `*Q*(${df})` : `χ²(${df})`;
-  return `${symbol} = ${formatFixed(statistic, 2, format)}`;
+  const symbol = kind === 'trend' ? '*z*' : kind === 'ordered' ? (df === 1 ? '*z*' : `*H*(${df})`) : kind === 'cochranQ' ? `*Q*(${df})` : `χ²(${df})`;
+  return `${symbol} = ${formatFixed(kind === 'ordered' && df === 1 ? Math.sqrt(statistic) : statistic, 2, format)}`;
 }
 
 export function testLine(outcome: TestOutcome, p: number, groups: number, spec: CategoriesSpec, format: NumberFormat): string {
@@ -32,10 +33,11 @@ export function testLine(outcome: TestOutcome, p: number, groups: number, spec: 
   return `${name}${statistic ? `${statistic}${format.decimalMark === ',' ? ';' : ','} ` : ''}${formatPLabel(p, format)}`;
 }
 
-export const starsFor = (p: number): string => (p < 0.001 ? '***' : p < 0.01 ? '**' : p < 0.05 ? '*' : 'ns');
-
 /** Ways to write P above bars, the fullest first. */
-export const pForms = (p: number, stars: boolean, format: NumberFormat): string[] => (stars ? [starsFor(p)] : [formatPLabel(p, format), formatPValue(p, format)]);
+export const pForms = (p: number, withStars: boolean, format: NumberFormat): string[] => (withStars ? [stars(p)] : [formatPLabel(p, format), formatPValue(p, format)]);
+/** The same for one test of several groups, which says so. */
+export const overallForms = (p: number, withStars: boolean, format: NumberFormat): string[] =>
+  (withStars ? [stars(p)] : [formatPLabel(p, format, `Overall ${format.pSymbol}`), formatPLabel(p, format), formatPValue(p, format)]);
 
 export const share = (cell: Cell): number => (cell.of > 0 ? cell.count / cell.of : 0);
 

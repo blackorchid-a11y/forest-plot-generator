@@ -37,7 +37,10 @@ export function timeMethods(result: TimeResult, spec: TimeSpec, control: string,
   if (result.change !== 'none') {
     out.push(`Values were analysed as ${result.change === 'percent' ? 'percentage changes' : 'changes'} from each subject’s own value at ${from}.`);
   }
-  if (result.geometric) out.push('Values were analysed after logarithmic transformation; results are shown as geometric means and their ratios.');
+  if (result.geometric) {
+    const ranked = [...between, ...within].some((t) => t.id === 'mannWhitney' || t.id === 'signedRank');
+    out.push(`Values were analysed after logarithmic transformation; ${ranked ? 'differences are given as ratios' : 'results are shown as geometric means and their ratios'}.`);
+  }
 
   if (overall?.terms.length) {
     const term = overall.terms.find((t) => t.epsilon);
@@ -69,7 +72,7 @@ export function timeMethods(result: TimeResult, spec: TimeSpec, control: string,
     const estimates = [...between, ...within, ...(area?.tests ?? [])].filter((t) => t.difference !== null);
     if (estimates.length) {
       const ranked = estimates.some((t) => t.id === 'mannWhitney' || t.id === 'signedRank');
-      out.push(`${ranked ? 'Differences are Hodges–Lehmann estimates, given' : 'Estimates are given'} with ${Math.round(spec.level * 100)}% confidence intervals.`);
+      out.push(`${ranked ? `${result.geometric ? 'Ratios' : 'Differences'} are Hodges–Lehmann estimates, given` : 'Estimates are given'} with ${Math.round(spec.level * 100)}% confidence intervals.`);
     }
   }
   return out.join(' ');

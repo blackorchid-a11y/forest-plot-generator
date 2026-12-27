@@ -19,7 +19,9 @@ function comparePooled(actual: Pooled, expected: Fit, label: string, tolerance: 
   for (const [key, value] of Object.entries(expected)) {
     if (key === 'weights' || value === null || value === undefined) continue;
     if (actual.method === 'fixed' && key.startsWith('tau2')) continue;
-    expectClose(values[key], value as number, tolerance, `${label} ${key}`);
+    // For random effects metafor gives the share of tau² instead of (Q − df) / Q.
+    const wanted = key === 'i2' ? Math.max(0, 1 - h.df / expected.q!) : (value as number);
+    expectClose(values[key], wanted, tolerance, `${label} ${key}`);
   }
   expected.weights?.forEach((w, i) => expectClose(actual.weights[i], w, tolerance, `${label} weight ${i}`));
 }

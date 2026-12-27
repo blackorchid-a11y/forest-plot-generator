@@ -60,6 +60,16 @@ describe('survival: reading rows', () => {
     expect(r.issues.some((i) => i.message.startsWith('240 more rows'))).toBe(true);
   });
 
+  it('gives no interval and no test where a group has no events', () => {
+    const rows = [...[3, 5, 8, 12, 18].map((t) => ['A', t, 1]), ...[6, 9, 14, 18, 20].map((t) => ['B', t, 0])];
+    const r = compute(rows);
+    expect(r.groups[1]!.mean!.low).toBeNaN();
+    expect(r.meanDifferences[0]!.p).toBeNaN();
+    const all = JSON.stringify(survival.describe(r, spec({ times: [10] }), { style: DEFAULT_STYLE }).tables);
+    expect(all).toContain('"100.0"');
+    expect(all).not.toContain('100.0–100.0');
+  });
+
   it('explains what to do with an empty or incomplete table', () => {
     expect(compute([]).empty).toMatch(/one row per patient/);
     expect(compute([['A', 1]], {}, ['group', 'time']).empty).toMatch(/Choose which columns/);

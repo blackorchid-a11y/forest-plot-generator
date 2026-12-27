@@ -31,16 +31,45 @@ describe('forest: reading rows', () => {
   });
 
   it('shows as many decimals as were typed', () => {
-    expect(forestCompute(tableOf(ESTIMATES, [['A', '1.2', '1.0', '1.523']]), spec()).decimals).toBe(3);
+    expect(forestCompute(tableOf(ESTIMATES, [['A', '1.2', '1.0', '1.523']]), spec({ measure: 'MD' })).decimals).toBe(3);
+    // Ratios have two, unless their intervals need more.
+    expect(forestCompute(tableOf(ESTIMATES, [['A', '1.234', '1.0', '1.523']]), spec()).decimals).toBe(2);
+    expect(forestCompute(tableOf(ESTIMATES, [['A', '0.998', '0.996', '1.000']]), spec()).decimals).toBe(3);
     expect(forestCompute(tableOf(ESTIMATES, [['A', '1.2', '1.0', '1.5']]), spec()).decimals).toBe(1);
     expect(forestCompute(tableOf(ESTIMATES, [['A', '1.2', '1.0', '1.5']]), spec({ decimals: 2 })).decimals).toBe(2);
+  });
+
+  it('knows a reference group', () => {
+    const rows = [['Never', '1.00 (ref)', '', ''], ['Former', '1.4', '1.1', '1.8'], ['Current', '1', '', ''], ['Pipe', 'Reference', '', '']];
+    const r = forestCompute(tableOf(ESTIMATES, rows), spec());
+    expect(r.issues).toEqual([]);
+    expect(r.sections[0]!.rows.map((x) => x.reference)).toEqual([true, false, true, true]);
+    const { scene } = drawChart('forest', {}, ESTIMATES, rows);
+    expect(collectText(scene.nodes, 'arimo').map((t) => t.node.text)).toContain('1.0 (reference)');
+  });
+
+  it('points out an interval that is probably mistyped', () => {
+    const messages = (row: (string | number)[]) => forestCompute(tableOf(ESTIMATES, [row]), spec()).issues.map((i) => i.message);
+    expect(messages(['A', '0.72', '0.50', '10.40'])[0]).toMatch(/Check for a typing error/);
+    for (const fine of [['A', '0.72', '0.50', '1.04'], ['A', '0.02', '0.01', '0.09'], ['A', '0.97', '0.95', '0.99'], ['A', '1.0', '0.9', '1.0'], ['A', '3', '1', '9']]) expect(messages(fine)).toEqual([]);
+  });
+
+  it('converts typed intervals to another level', () => {
+    const table = tableOf(ESTIMATES, [['A', 0.65, 0.5, 0.845], ['B', 0.7, 0.55, 0.89]]);
+    const at = (changes: object) => forestCompute(table, spec({ analysis: 'pool', method: 'fixed', ...changes }));
+    const [usual, wide] = [at({}), at({ level: 0.99 })];
+    expect(wide.overall!.pooled.y).toBeCloseTo(usual.overall!.pooled.y, 12);
+    expect(wide.overall!.pooled.se).toBeCloseTo(usual.overall!.pooled.se, 12);
+    expect(usual.sections[0]!.rows[0]!.interval).toEqual({ value: 0.65, low: 0.5, high: 0.845 });
+    expect(wide.sections[0]!.rows[0]!.interval!.low).toBeCloseTo(Math.exp(Math.log(0.65) - (2.5758 * Math.log(0.845 / 0.5)) / (2 * 1.95996)), 4);
+    expect(forest.describe(wide, spec({ level: 0.99, analysis: 'pool', method: 'fixed' }), { style: DEFAULT_STYLE }).methods).toContain('The published 95% confidence intervals were converted to 99%');
   });
 
   it('refuses impossible counts', () => {
     const r = forestCompute(tableOf(COUNTS, [['A', 5, 4, 1, 10], ['B', 1.5, 10, 2, 10], ['C', 0, 10, 0, 10], ['D', 3, 10, 5, 10]]), spec({ input: 'counts' }));
     expect(r.issues.map((i) => i.message)).toEqual([
       'A: has more events than participants.', 'B: needs whole numbers, with totals above 0.',
-      'C: has no events in either group, so it gives no estimate.'
+      'C: has no events in either group, so it gives no estimate and does not count in a pooled result.'
     ]);
     expect(r.studyCount).toBe(1);
   });
@@ -48,6 +77,19 @@ describe('forest: reading rows', () => {
 
 describe('forest: pooling', () => {
   const rows = [['A', 12, 100, 20, 100], ['B', 8, 90, 15, 95], ['C', 30, 200, 41, 198], ['D', 4, 50, 9, 52]];
+  it('gives an I² that goes with the test of heterogeneity', () => {
+    const table = tableOf(ESTIMATES, [['A', '0.65', '0.60', '0.70'], ['B', '0.40', '0.27', '0.59'], ['C', '0.67', '0.62', '0.72']]);
+    expect(forestCompute(table, spec({ analysis: 'pool', measure: 'HR' })).overall!.pooled.heterogeneity!.i2).toBeCloseTo(0.69, 2);
+  });
+
+  it('says what happened to studies with empty cells', () => {
+    const table = tableOf(COUNTS, [['A', 5, 50, 9, 50], ['B', 0, 40, 0, 40], ['C', 9, 80, 15, 80], ['D', 12, 90, 20, 92]]);
+    const s = spec({ input: 'counts', analysis: 'pool' });
+    const { methods } = forest.describe(forestCompute(table, s), s, { style: DEFAULT_STYLE });
+    expect(methods).not.toContain('continuity');
+    expect(methods).toContain('1 study without events, or with events in everybody, gives no estimate and was not pooled.');
+  });
+
   it('weights add up to 100 and a summary row is never pooled', () => {
     const table = tableOf(COUNTS, rows);
     table.rows[3]!.format.summary = true;

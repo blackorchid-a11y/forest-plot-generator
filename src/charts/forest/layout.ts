@@ -1,3 +1,4 @@
+import { plainText } from '@core/text/rich';
 import { drawXAxis, xAxisSize } from '@core/axis/draw';
 import { makeScale, resolveDomain, type Scale } from '@core/axis/scale';
 import type { LayoutContext, PanelLayout } from '@core/chart/contract';
@@ -144,7 +145,9 @@ function fitColumns(defs: ColumnDef[], lines: Line[], spec: ForestSpec, result: 
   const wantedPlot = Math.max(80, width * (width > 380 ? 0.3 : 0.26));
   let last!: Fit;
   // Shrink the text a little at a time, and only when the columns do not fit.
-  for (let scale = 1; scale >= 0.62; scale -= 0.04) {
+  // Journals want at least 6 pt, so columns go before the text gets smaller than that.
+  const smallest = Math.min(1, Math.max(0.62, 6 / ctx.sizes.body));
+  for (let scale = 1; scale >= smallest - 1e-9; scale -= 0.04) {
     const sizes = scale === 1 ? ctx.sizes : textSizes({ ...style, fontSize: style.fontSize * scale });
     const body = { family: style.font, size: sizes.body };
     const bold = { ...body, bold: true };
@@ -203,7 +206,7 @@ function fitColumns(defs: ColumnDef[], lines: Line[], spec: ForestSpec, result: 
     last = { sizes, columns, plotLeft, plotRight, labelWidth: label?.width ?? 0 };
     if (plotRight - plotLeft >= Math.min(wantedPlot, width * 0.24)) return last;
   }
-  if (last.plotRight - last.plotLeft < 40) {
+  if (last.plotRight - last.plotLeft < Math.min(wantedPlot, width * 0.24) * 0.8) {
     // Still no room: drop the least important column and start again.
     const order = ['p', 'n', 'events', 'mean', 'weight', 'interaction', 'estimate'];
     const lastExtra = defs.filter((d) => d.key.startsWith('extra:')).at(-1);
@@ -360,6 +363,11 @@ export function forestLayout(result: ForestResult, spec: ForestSpec, ctx: Layout
       }
     }
 
+    if (item.kind === 'row' && item.row.reference) {
+      const size = sizes.body * 0.6 * spec.markerScale;
+      const none = result.ratio ? 1 : 0;
+      if (scale.contains(none)) data.push(line(scale.at(none), middle - size / 2, scale.at(none), middle + size / 2, { stroke: item.row.color ?? mainColor, strokeWidth: style.dataWidth * 1.6, target }));
+    }
     if (item.kind === 'row' && item.row.interval) {
       const { row } = item;
       const significant = row.interval!.low > result.nullValue || row.interval!.high < result.nullValue;
@@ -432,7 +440,10 @@ export function forestLayout(result: ForestResult, spec: ForestSpec, ctx: Layout
 
   const warnings: string[] = [];
   if (fit.sizes.body < style.fontSize * 0.9) warnings.push(`The columns need more room than this width gives, so the text was reduced to ${sizes.body.toFixed(1)} pt. Hide a column or use a wider page.`);
-  if (columns.length < defs.length) warnings.push('Some columns did not fit and were left out.');
+  if (columns.length < defs.length) {
+    const lost = defs.filter((d) => !columns.some((c) => c.key === d.key)).map((d) => `“${plainText(d.title.replace(/\n/g, ' ')) || d.key}”`);
+    warnings.push(`There is no room for the column${lost.length > 1 ? 's' : ''} ${lost.join(', ')} at this width. Use a wider page, or hide another column.`);
+  }
   if (domain.problem) warnings.push(domain.problem);
   return {
     width, height, nodes: [...back, ...nodes, ...data, ...front], insets: null, warnings,

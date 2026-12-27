@@ -57,8 +57,11 @@ export function FunnelInspector({ spec, set, result, style }: InspectorProps<Fun
             <TextField label="Group 2" value={spec.arm2} onChange={(arm2) => set({ arm2 })} />
           </>
         )}
-        <ChoiceField label="Confidence level" value={spec.level} onChange={(level) => set({ level })}
-          help={spec.input === 'estimates' ? 'The level of the intervals you typed, and of the limits in the graph.' : undefined}
+        {spec.input === 'estimates' && (
+          <ChoiceField label="Intervals you typed" value={spec.typedLevel} onChange={(typedLevel) => set({ typedLevel })}
+            options={[{ value: 0.9, label: '90%' }, { value: 0.95, label: '95%' }, { value: 0.99, label: '99%' }]} />
+        )}
+        <ChoiceField label="Confidence level" value={spec.level} onChange={(level) => set({ level })} help="Of the pooled result and of the limits in the graph."
           options={[{ value: 0.9, label: '90%' }, { value: 0.95, label: '95%' }, { value: 0.99, label: '99%' }]} />
       </Section>
 

@@ -20,6 +20,8 @@ export const funnelSpec = object({
   measure: oneOf(MEASURES, 'OR'),
   measureLabel: str(''),
   level: oneOf([0.9, 0.95, 0.99] as const, 0.95),
+  /** Level of the intervals in the table. */
+  typedLevel: oneOf([0.9, 0.95, 0.99] as const, 0.95),
   arm1: str('Treatment'),
   arm2: str('Control'),
   method: oneOf(METHODS, 'reml'),

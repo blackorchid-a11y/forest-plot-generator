@@ -109,6 +109,7 @@ export function studyCell(key: string, row: ForestRow, spec: ForestSpec, result:
     case 'n':
       return { text: row.n === null ? '' : formatCount(row.n) };
     case 'estimate':
+      if (row.reference) return { text: `${formatFixed(result.ratio ? 1 : 0, decimals, format)} (reference)` };
       return row.interval ? estimateCell(row.interval, decimals, format) : { text: 'Not estimable' };
     case 'p':
       return row.p === null ? { text: '' } : pCell(row.p, row.pBound, format);

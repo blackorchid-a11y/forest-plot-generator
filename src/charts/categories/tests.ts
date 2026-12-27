@@ -17,7 +17,7 @@ export interface TestOutcome {
   simulated?: { tables: number; error: number };
   /** Patients whose paired results differ. */
   discordant?: [number, number];
-  /** Common odds ratio over the strata. */
+  /** Common odds ratio over the strata, of the other group against the reference. */
   odds?: { or: number; low: number; high: number };
 }
 
@@ -28,6 +28,8 @@ export interface Comparison {
   groups: string[];
   /** Row that holds the event, when there are two rows. */
   event: number;
+  /** Column that the others are compared with. */
+  reference: number;
   pairs: { picks: number[]; n: number }[] | null;
   strata: number[][][] | null;
   level: number;
@@ -53,6 +55,8 @@ export function runTest(choice: TestChoice, c: Comparison): TestOutcome | null {
   if (choice === 'none' || c.groups.length < 2) return null;
   if (c.pairs) return pairedTest(choice, c);
   const { counts } = c;
+  // Who gives a stratum wants it taken into account.
+  if (choice === 'auto' && possibleTests(c).includes('cmh')) return runTest('cmh', c);
   if (choice === 'auto') return runTest(checkExpected(counts).enough ? 'chi' : 'fisher', c);
   if (choice === 'fisher') {
     const f = fisherTest(counts);
@@ -64,7 +68,8 @@ export function runTest(choice: TestChoice, c: Comparison): TestOutcome | null {
   }
   if (choice === 'cmh') {
     const usable = c.strata && counts.length === 2 && c.groups.length === 2;
-    const m = usable ? mantelHaenszelTest(c.strata!.map((t) => (c.event === 0 ? t : [...t].reverse())), { level: c.level }) : null;
+    const turned = (t: number[][]) => (c.reference === 0 ? t.map((row) => [...row].reverse()) : t);
+    const m = usable ? mantelHaenszelTest(c.strata!.map((t) => turned(c.event === 0 ? t : [...t].reverse())), { level: c.level }) : null;
     return m && { kind: 'cmh', p: m.p, statistic: m.statistic, df: m.df, odds: m };
   }
   const test = choice === 'linear' ? linearTest(counts, orderScores(c.categories), orderScores(c.groups))

@@ -88,6 +88,8 @@ export function forestCompute(table: TableView, spec: ForestSpec): ForestResult 
   else if (spec.input === 'estimates') {
     const typed = table.rows.flatMap((row) => ['estimate', 'low', 'high'].map((role) => typedDecimals(row.text(role))));
     result.decimals = Math.min(3, Math.max(1, ...typed));
+    // Two decimals are the custom for ratios, unless an interval would shrink to a point.
+    if (ratio && result.decimals > 2 && rows.every((r) => !r.interval || r.interval.high - r.interval.low >= 0.03)) result.decimals = 2;
   } else if (spec.measure === 'RD') result.decimals = 3;
   if (spec.input === 'means') {
     result.meanDecimals = Math.min(3, Math.max(0, ...table.rows.flatMap((row) =>
@@ -146,6 +148,13 @@ export function forestCompute(table: TableView, spec: ForestSpec): ForestResult 
     if (spec.prediction && !RANDOM.includes(method)) {
       issues.push({ severity: 'info', message: 'A prediction interval needs a random-effects model.' });
     }
+    const knapp = overall.pooled;
+    if (knapp.hartungKnapp && studies.length > 1) {
+      const plain = pool(studies.map((r) => r.effect!), { ...options, hartungKnapp: false });
+      if (plain && plain.high - plain.low > knapp.high - knapp.low) {
+        issues.push({ severity: 'info', message: 'The studies agree so well that the Hartung–Knapp interval is narrower than the ordinary one. With few studies that is chance: report the ordinary interval as well.' });
+      }
+    }
   } else {
     const total = studies.reduce((a, r) => a + 1 / r.effect!.v, 0);
     studies.forEach((row) => { row.weight = (100 / row.effect!.v) / total; });
@@ -175,7 +184,7 @@ export function forestCompute(table: TableView, spec: ForestSpec): ForestResult 
       return {
         ...row,
         interval: p?.interval ?? null, effect: p ? { y: p.pooled.y, v: p.pooled.se ** 2 } : null, p: p?.pooled.p ?? null, pBound: null,
-        weight: null, section: '', n: p?.n ?? null, counts: p?.counts ?? null, means: null
+        weight: null, section: '', reference: false, n: p?.n ?? null, counts: p?.counts ?? null, means: null
       };
     });
     result.sections = [{ name: '', rows: derived, pooled: null, interaction: null }];

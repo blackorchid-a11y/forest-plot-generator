@@ -1,6 +1,6 @@
 // The small markup that figure labels accept: *italic*, **bold**, ^superscript^
 // and ~subscript~. Anything unbalanced is shown as typed, so a stray asterisk or
-// a value such as "5*3" never disappears.
+// a value such as "5*3" never disappears. A backslash keeps the sign after it.
 
 export interface Run {
   text: string;
@@ -10,7 +10,7 @@ export interface Run {
 }
 
 // The asterisks must sit outside a word, so "2*3*4" stays a product.
-const MARKUP = /(?<![\w*])\*\*(?=\S)(.+?)(?<=\S)\*\*(?![\w*])|(?<![\w*])\*(?=\S)([^*]+?)(?<=\S)\*(?![\w*])|\^(?=\S)([^^\s]+?)\^|~(?=\S)([^~\s]+?)~/g;
+const MARKUP = /\\([*^~\\])|(?<![\w*])\*\*(?=\S)(.+?)(?<=\S)\*\*(?![\w*])|(?<![\w*])\*(?=\S)([^*]+?)(?<=\S)\*(?![\w*])|\^(?=\S)([^^\s]+?)\^|~(?=\S)([^~\s]+?)~/g;
 
 const cache = new Map<string, Run[]>();
 
@@ -29,8 +29,9 @@ function parse(text: string, inherited: Omit<Run, 'text'>): Run[] {
   let from = 0;
   for (const match of text.matchAll(MARKUP)) {
     if (match.index > from) runs.push({ text: text.slice(from, match.index), ...inherited });
-    const [whole, bold, italic, sup, sub] = match;
-    if (bold !== undefined) runs.push(...parse(bold, { ...inherited, bold: true }));
+    const [whole, escaped, bold, italic, sup, sub] = match;
+    if (escaped !== undefined) runs.push({ text: escaped, ...inherited });
+    else if (bold !== undefined) runs.push(...parse(bold, { ...inherited, bold: true }));
     else if (italic !== undefined) runs.push(...parse(italic, { ...inherited, italic: true }));
     else if (sup !== undefined) runs.push({ ...inherited, text: sup, script: 'super' });
     else if (sub !== undefined) runs.push({ ...inherited, text: sub, script: 'sub' });

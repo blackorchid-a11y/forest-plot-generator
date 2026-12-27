@@ -7,13 +7,15 @@ import type { GroupsSpec } from './spec';
 
 /** `control` is the name of the group the others were compared with. */
 export function groupsMethods(result: GroupsResult, spec: GroupsSpec, control: string, format: NumberFormat): string {
-  const { overall, method, adjust, comparisons, complete } = result.analysis;
+  const { overall, method, unpaired, adjust, comparisons, complete } = result.analysis;
   const out: string[] = [];
   const percent = Math.round(spec.level * 100);
   const factor = { groups: lower(result.factors.groups), subgroups: lower(result.factors.subgroups) };
-  const what = result.geometric ? 'Values were compared after logarithmic transformation; results are shown as geometric means and their ratios. ' : '';
+  const ranked = method === 'mannWhitney' || method === 'signedRank';
+  const what = !result.geometric ? '' : `Values were compared after logarithmic transformation; ${
+    ranked ? 'differences are given as ratios' : 'results are shown as geometric means and their ratios'}.`;
   if (spec.input === 'summary') out.push('All results were calculated from the published mean, spread and number of each group.');
-  if (what && (overall || method)) out.push(what.trim());
+  if (what && (overall || method)) out.push(what);
 
   if (overall) {
     const term = overall.terms.find((t) => t.epsilon);
@@ -45,9 +47,9 @@ export function groupsMethods(result: GroupsResult, spec: GroupsSpec, control: s
       welch: `${who} with Welch’s t test${adjusted}.`,
       student: `${who} with Student’s t test${adjusted}.`,
       pooledT: `${who} with t tests that used the pooled standard deviation of all groups${adjusted}.`,
-      mannWhitney: `${who} with the Mann–Whitney test (${precision})${adjusted}; differences are Hodges–Lehmann estimates.`,
-      pairedT: `${several ? who : 'The paired values were compared'} with ${several ? 'paired t tests' : 'the paired t test'}${adjusted}.`,
-      signedRank: `${several ? who : 'The paired values were compared'} with the Wilcoxon signed-rank test (${precision})${adjusted}; differences are Hodges–Lehmann estimates.`,
+      mannWhitney: `${who} with the Mann–Whitney test (${precision})${adjusted}; ${result.geometric ? 'ratios' : 'differences'} are Hodges–Lehmann estimates.`,
+      pairedT: `${unpaired ? 'Pairs of values of the same subjects were compared' : several ? who : 'The paired values were compared'} with ${several ? 'paired t tests' : 'the paired t test'}${adjusted}.`,
+      signedRank: `${unpaired ? 'Pairs of values of the same subjects were compared' : several ? who : 'The paired values were compared'} with the Wilcoxon signed-rank test (${precision})${adjusted}; ${result.geometric ? 'ratios' : 'differences'} are Hodges–Lehmann estimates.`,
       tukey: `${who} with Tukey’s test${new Set(result.cells.map((c) => c.n)).size > 1 ? ' (Tukey–Kramer for unequal group sizes)' : ''}, which adjusts for multiple comparisons.`,
       gamesHowell: `${who} with the Games–Howell test, which adjusts for multiple comparisons and allows unequal standard deviations.`,
       dunnett: `${who} with Dunnett’s test, which adjusts for multiple comparisons.`,
@@ -55,7 +57,11 @@ export function groupsMethods(result: GroupsResult, spec: GroupsSpec, control: s
       nemenyi: `${who} with the Nemenyi test, which adjusts for multiple comparisons.`,
       conover: `${who} with Conover’s test${adjusted}.`
     }[method]);
-    if (complete?.dropped) out.push(`${complete.dropped} ${complete.dropped === 1 ? 'subject' : 'subjects'} with missing values ${complete.dropped === 1 ? 'was' : 'were'} left out of the paired analysis.`);
+    if (unpaired) out.push(`Pairs of different subjects were compared with ${unpaired === 'mannWhitney' ? 'the Mann–Whitney test' : unpaired === 'student' ? 'Student’s t test' : 'Welch’s t test'}; the adjustment covers all pairs together.`);
+    if (complete?.dropped) {
+      out.push(`${complete.dropped} ${complete.dropped === 1 ? 'subject' : 'subjects'} with missing values ${complete.dropped === 1 ? 'was' : 'were'} left out of the ${
+        result.clustered && overall ? 'analysis of variance; each comparison used all values available for it' : 'paired analysis'}.`);
+    }
     out.push(`Tests were two-sided, and ${thresholdText(spec.level, format)} was considered significant.`);
     if (comparisons.some((c) => c.low !== null)) out.push(`Estimates are given with ${percent}% confidence intervals.`);
   }

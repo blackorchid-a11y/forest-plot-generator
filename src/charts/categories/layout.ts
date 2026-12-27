@@ -16,7 +16,7 @@ import { categoryPaints, type Paint, paintOf } from './colours';
 import type { CategoriesResult, GroupTest } from './compute';
 import type { CategoriesSpec } from './spec';
 import { makeStage, type Stage } from './stage';
-import { EFFECT_NAMES, effectLine, effectText, pForms, testLine, valueTitle } from './text';
+import { EFFECT_NAMES, effectLine, effectText, overallForms, pForms, testLine, valueTitle } from './text';
 
 /** `target` and `edit` of a category; groups use those of every graph with groups. */
 export const categoryTarget = (name: string): string => `category:${name}`;
@@ -222,12 +222,13 @@ function bracketsFor(result: CategoriesResult, spec: CategoriesSpec, stage: Stag
   const numbers = ctx.style.numbers;
   const make = (test: GroupTest, bars: { across: number; reach: number }[], within: [number, number]): Bracket[] => {
     const own = test.members.map((k) => bars[k]!);
-    const bracket = (a: number, b: number, p: number): Bracket => ({
-      from: own[a]!.across, to: own[b]!.across, over: bars.filter((x) => x.across >= own[a]!.across - 0.01 && x.across <= own[b]!.across + 0.01), forms: pForms(p, spec.stars, numbers), within
+    const bracket = (a: number, b: number, p: number, overall = false): Bracket => ({
+      overall,
+      from: own[a]!.across, to: own[b]!.across, over: bars.filter((x) => x.across >= own[a]!.across - 0.01 && x.across <= own[b]!.across + 0.01), forms: (overall ? overallForms : pForms)(p, spec.stars, numbers), within
     });
     const pairs = spec.showP === 'pairs' && test.pairs.length ? test.pairs.map((p) => bracket(p.a, p.b, p.adjusted)) : null;
     const p = (i: number) => (pairs ? test.pairs[i]!.adjusted : test.p!);
-    const all = pairs ?? (test.p !== null && own.length > 1 ? [bracket(0, own.length - 1, test.p)] : []);
+    const all = pairs ?? (test.p !== null && own.length > 1 ? [bracket(0, own.length - 1, test.p, own.length > 2)] : []);
     return spec.significantOnly ? all.filter((_, i) => p(i) < 0.05) : all;
   };
   // Between the groups along the axis, or within the bars of each outcome.
@@ -249,7 +250,8 @@ function textLines(result: CategoriesResult, spec: CategoriesSpec, ctx: LayoutCo
   const [effect] = result.effects;
   if (withEffect && effect && spec.effect !== 'none') {
     const line = effectLine(effect, spec.effect, spec.level, numbers);
-    if (line) lines.push(line);
+    const label = (settings: CategoriesSpec['groups'], name: string) => seriesStyle(settings, name).label || name;
+    if (line) lines.push(line, `${result.exclusive ? `for ${label(spec.categories, effect.category)}, ` : ''}${label(spec.groups, effect.group)} vs ${label(spec.groups, effect.reference)}`);
   }
   return lines;
 }

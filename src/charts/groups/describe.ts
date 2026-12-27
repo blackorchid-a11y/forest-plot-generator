@@ -76,7 +76,7 @@ function groupTable(result: GroupsResult, spec: GroupsSpec, looks: Looks, format
 }
 
 function testTables(result: GroupsResult, spec: GroupsSpec, looks: Looks, format: NumberFormat): StatTable[] {
-  const { overall, method, comparisons, adjust } = result.analysis;
+  const { overall, method, unpaired, comparisons, adjust } = result.analysis;
   const percent = Math.round(spec.level * 100);
   const tables: StatTable[] = [];
   const df = (v: number) => formatDf(v, 2, format);
@@ -99,7 +99,7 @@ function testTables(result: GroupsResult, spec: GroupsSpec, looks: Looks, format
     const ratio = result.geometric;
     const estimates = comparisons.some((c) => c.difference !== null);
     const decimals = ratio ? 2 : result.valueDecimals;
-    const statistic = method === 'mannWhitney' ? 'U' : method === 'signedRank' ? 'V' : method === 'tukey' || method === 'gamesHowell' || method === 'nemenyi' ? 'q'
+    const statistic = unpaired && method === 'signedRank' ? 'V or U' : method === 'mannWhitney' ? 'U' : method === 'signedRank' ? 'V' : method === 'tukey' || method === 'gamesHowell' || method === 'nemenyi' ? 'q'
       : method === 'dunn' ? 'z' : 't';
     const ranked = method === 'mannWhitney' || method === 'signedRank';
     const effects = comparisons.some((c) => c.effect);
@@ -108,7 +108,7 @@ function testTables(result: GroupsResult, spec: GroupsSpec, looks: Looks, format
     tables.push({
       title: comparisons.length > 1 ? 'Comparisons' : plainText(METHOD_NAMES[method]),
       columns: ['', ...(estimates ? [`${name} (${percent}% CI)`] : []), statistic, ...(comparisons.some((c) => c.df !== null) ? ['df'] : []),
-        adjust === 'none' ? 'P' : 'Adjusted P', ...(effects ? [ranked ? 'Rank-biserial r' : method === 'pairedT' ? 'Cohen’s d of the changes' : 'Hedges’ g'] : []),
+        adjust === 'none' ? 'P' : 'Adjusted P', ...(effects ? [ranked ? 'Rank-biserial r' : unpaired ? 'Cohen’s d of the changes or Hedges’ g' : method === 'pairedT' ? 'Cohen’s d of the changes' : 'Hedges’ g'] : []),
         ...(comparisons.some((c) => c.pairs !== null) ? ['Pairs'] : [])],
       rows: comparisons.map((c) => [
         comparisonName(c, result, looks),

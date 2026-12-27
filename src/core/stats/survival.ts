@@ -157,7 +157,8 @@ export function restrictedMean(curve: readonly CurvePoint[], tau: number, level 
   }
   area += end;
   const se = Math.sqrt(variance);
-  const half = zFor(level) * se;
+  // Without events there is no variance to go by.
+  const half = se > 0 ? zFor(level) * se : NaN;
   return { value: area, se, low: area - half, high: area + half };
 }
 

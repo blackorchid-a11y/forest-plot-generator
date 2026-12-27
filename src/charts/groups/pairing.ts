@@ -56,6 +56,9 @@ export function findPairs(data: GroupsData, spec: GroupsSpec, issues: Issue[]): 
     if (wanted && data.groups.length > 1) {
       issues.push({ severity: 'warning', message: 'Hardly any subject was measured in more than one group, so the groups are compared as independent.' });
     }
+    if (spec.test !== 'none' && data.cells.some((c) => { const ids = c.values.map((v) => v.id).filter(Boolean); return new Set(ids).size < ids.length; })) {
+      issues.push({ severity: 'warning', message: 'Some subjects have several values in one group. The tests count every value as a different subject, so P is too small; use one value per subject, such as the mean.' });
+    }
     return UNPAIRED;
   }
   // Without pairs across a factor, the same name in two of its levels is two people.

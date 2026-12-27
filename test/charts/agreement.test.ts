@@ -33,6 +33,15 @@ describe('what is worked out', () => {
     expect(messages(r)).toContain('only 17 pairs');
   });
 
+  it('does not claim intervals of centiles that cannot be worked out', () => {
+    const s = spec({ limits: 'percentile', acceptHigh: 500 });
+    const r = agreementCompute(tableOf(XY, Array.from({ length: 37 }, (_, i) => [100 + i * 3, 100 + i * 3 + ((i * 7) % 11) - 5])), s);
+    expect(r.acceptance!.verdict).toBe('unknown');
+    const d = agreementDescribe(r, s, { style: DEFAULT_STYLE });
+    expect(d.methods).toContain('without confidence intervals');
+    expect(JSON.stringify(d.tables)).not.toContain('do not: more');
+  });
+
   it('gives percentages of the mean or of a method, and ratios', () => {
     const percent = agreementCompute(tableOf(XY, flow), spec({ difference: 'percent' }));
     expect(percent.limits!.lower.value).toBeCloseTo(peakFlow.percent.lower, 8);
