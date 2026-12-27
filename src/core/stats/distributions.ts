@@ -271,24 +271,83 @@ export function integrate(f: (x: number) => number, low: number, high: number, p
   return (total * width) / 2;
 }
 
-/** P(range of k standard normals < q). */
-function normalRangeCdf(q: number, k: number): number {
-  if (q <= 0) return 0;
-  const value = k * integrate((z) => normalPdf(z) * (normalCdf(z) - normalCdf(z - q)) ** (k - 1), -8, 8 + q, 6);
-  return Math.min(1, Math.max(0, value));
+/** Normal CDF by Hart's rational approximation: absolute error about 1e-15 and ten times faster, for use inside integrals. */
+export function quickNormalCdf(z: number): number {
+  const a = Math.abs(z);
+  if (a > 37) return z > 0 ? 1 : 0;
+  const e = Math.exp(-0.5 * a * a);
+  const tail = a < 7.07106781186547
+    ? (e * ((((((0.0352624965998911 * a + 0.700383064443688) * a + 6.37396220353165) * a + 33.912866078383) * a + 112.079291497871) * a
+      + 221.213596169931) * a + 220.206867912376)) / (((((((0.0883883476483184 * a + 1.75566716318264) * a + 16.064177579207) * a
+      + 86.7807322029461) * a + 296.564248779674) * a + 637.333633378831) * a + 793.826512519948) * a + 440.413735824752)
+    : e / (a + 1 / (a + 2 / (a + 3 / (a + 4 / (a + 0.65))))) / 2.506628274631;
+  return z > 0 ? 1 - tail : tail;
 }
 
-/** Upper tail of the studentised range, for Tukey's test. */
-export function tukeyUpper(q: number, k: number, df: number): number {
-  if (!(q > 0)) return 1;
-  if (df === Infinity || df > 25000) return 1 - normalRangeCdf(q, k);
-  // Average over the distribution of s, the pooled SD as a fraction of sigma.
+const NODES = 16;
+const CHEBYSHEV = Array.from({ length: NODES }, (_, i) => Math.cos((Math.PI * (i + 0.5)) / NODES));
+const BARYCENTRIC = CHEBYSHEV.map((_, i) => (i % 2 ? -1 : 1) * Math.sin((Math.PI * (i + 0.5)) / NODES));
+
+/**
+ * A smooth function on [0, high] that is costly to work out, replaced by
+ * polynomials over panels of width 1. Panels are filled in when first needed.
+ */
+export function tabulate(f: (x: number) => number, high: number): (x: number) => number {
+  const panels: (Float64Array | undefined)[] = [];
+  return (x) => {
+    const k = Math.min(Math.floor(x), high - 1);
+    const values = (panels[k] ??= Float64Array.from(CHEBYSHEV, (c) => f(k + (c + 1) / 2)));
+    const at = (x - k) * 2 - 1;
+    let top = 0;
+    let bottom = 0;
+    for (let i = 0; i < NODES; i += 1) {
+      const gap = at - CHEBYSHEV[i]!;
+      if (gap === 0) return values[i]!;
+      const w = BARYCENTRIC[i]! / gap;
+      top += w * values[i]!;
+      bottom += w;
+    }
+    return top / bottom;
+  };
+}
+
+/** Mean of f(s) where s is a pooled SD with `df` degrees of freedom, as a fraction of the true one. */
+export function averageOverSd(f: (s: number) => number, df: number): number {
+  if (df === Infinity || df > 25000) return f(1);
   const logConstant = (df / 2) * Math.log(df / 2) - logGamma(df / 2) + Math.log(2);
   const density = (s: number) => Math.exp(logConstant + (df - 1) * Math.log(s) - (df * s * s) / 2);
   const spread = 1 / Math.sqrt(2 * df);
   const low = Math.max(1e-10, 1 - 9 * spread);
   const high = 1 + 9 * spread + (df < 6 ? 4 : 0);
-  return Math.min(1, Math.max(0, integrate((s) => density(s) * (1 - normalRangeCdf(q * s, k)), low, high, 3)));
+  return integrate((s) => density(s) * f(s), low, high, 3);
+}
+
+const RANGE_END = 14;
+const rangeTables = new Map<number, (q: number) => number>();
+
+/** P(range of k standard normals < q). */
+function normalRangeCdf(q: number, k: number): number {
+  if (q <= 0) return 0;
+  if (q >= RANGE_END) return 1;
+  let table = rangeTables.get(k);
+  if (!table) {
+    table = tabulate((x) => k * integrate((z) => normalPdf(z) * (quickNormalCdf(z) - quickNormalCdf(z - x)) ** (k - 1), -8, 8 + x, 6), RANGE_END);
+    rangeTables.set(k, table);
+  }
+  return Math.min(1, Math.max(0, table(q)));
+}
+
+/** Upper tail of the studentised range, for Tukey's test. */
+export function tukeyUpper(q: number, k: number, df: number): number {
+  if (!(q > 0)) return 1;
+  return Math.min(1, Math.max(0, averageOverSd((s) => 1 - normalRangeCdf(q * s, k), df)));
+}
+
+/** The studentised range that is exceeded with probability 1 − p. */
+export function tukeyQuantile(p: number, k: number, df: number): number {
+  let high = 8;
+  while (tukeyUpper(high, k, df) > 1 - p) high *= 2;
+  return findRoot((q) => tukeyUpper(q, k, df) - (1 - p), 0, high, 1e-10);
 }
 
 /** Small, fast, seedable generator, so that resampling gives the same figure every time. */
