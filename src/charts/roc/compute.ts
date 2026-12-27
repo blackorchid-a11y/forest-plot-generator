@@ -12,7 +12,7 @@ import { areaOf, bootstrapBand, bootstrapInterval } from '@core/stats/rocBootstr
 import { sd } from '@core/stats/summary';
 import { DEFAULT_STYLE } from '@core/style';
 import { compareCurves, type Comparisons } from './compare';
-import { type CurveData, curveOver, unitOf } from './data';
+import { type CurveData, curveOver, diseaseName, unitOf } from './data';
 import { type OutcomeClass, readOutcomes } from './outcome';
 import { partialRange, resample } from './resample';
 import { MAX_CURVES, type RocSpec } from './spec';
@@ -60,8 +60,10 @@ export interface RocResult extends BaseResult {
   classes: OutcomeClass[];
   positive: string;
   negative: string;
-  /** The diagnoses are words, so the figure text can use them. */
+  /** The diagnoses are words, so the text can use them. */
   named: boolean;
+  /** What patients have or do not have, when they are not named. */
+  disease: string;
   /** Direction in use for each test, and whether it was worked out. */
   directions: { marker: string; direction: Direction; automatic: boolean }[];
   curves: RocCurveResult[];
@@ -85,7 +87,7 @@ export function rocCompute(table: TableView, spec: RocSpec): RocResult {
     : spec.curvesBy !== 'markers' && !groupNames.length ? 'markers' : spec.curvesBy;
   const result: RocResult = {
     issues, names: [], markers, groupNames, by, classes: outcomes.classes, positive: outcomes.positive, negative: outcomes.negative,
-    named: outcomes.named, directions: [], curves: [], comparisons: null, replicates: null
+    named: outcomes.named, disease: diseaseName(table.columns('outcome')[0]?.name ?? ''), directions: [], curves: [], comparisons: null, replicates: null
   };
   if (!table.rows.length || !markers.length || !table.has('outcome')) {
     result.empty = !table.rows.length ? 'Type or paste your data in the table below, or import a file: one row per patient, with the disease (1 or 0) and the test result.'

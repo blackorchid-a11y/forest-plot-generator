@@ -6,6 +6,7 @@ import type { RocPoint } from '@core/stats/roc';
 import { DEFAULT_STYLE } from '@core/style';
 import { plainText } from '@core/text/rich';
 import type { RocCurveResult, RocResult } from './compute';
+import { withoutUnit } from './data';
 import { plainLabel } from './legend';
 import { partialRange } from './resample';
 import type { RocSpec } from './spec';
@@ -15,16 +16,16 @@ import { areaDecimals, cutoffText, fraction, levelText } from './text';
 const MAX_ROWS = 400;
 
 const INTERVAL_TEXT: Record<RocSpec['interval'], string> = {
-  delong: 'by the method of DeLong et al.',
-  logit: 'by the method of DeLong et al. on the logit scale',
+  delong: 'by DeLong’s method',
+  logit: 'by DeLong’s method on the logit scale',
   hanley: 'from the standard error of Hanley and McNeil',
   bootstrap: ''
 };
 
 export const CUTOFF_TEXT: Record<RocSpec['cutoff'], string> = {
   none: '',
-  youden: 'the highest Youden index (sensitivity + specificity − 1)',
-  topleft: 'the point of the curve closest to the top left corner',
+  youden: 'the one with the highest Youden index (sensitivity + specificity − 1)',
+  topleft: 'the one closest to the top left corner of the plot',
   sensitivity: '', specificity: '',
   value: 'a value chosen beforehand'
 };
@@ -36,6 +37,7 @@ export function rocDescribe(result: RocResult, spec: RocSpec, ctx: Pick<LayoutCo
   const format: NumberFormat = ctx.style.numbers;
   const series = resolveSeries(result.names, spec.groups, DEFAULT_STYLE);
   const name = (curve: string) => plainLabel(series, curve);
+  const spoken = (curve: string) => withoutUnit(name(curve));
   const { curves, comparisons } = result;
   const partial = partialRange(spec);
   const smooth = curves.some((c) => c.fit);
@@ -90,7 +92,7 @@ export function rocDescribe(result: RocResult, spec: RocSpec, ctx: Pick<LayoutCo
   if (marked.length) tables.push(accuracyTable(marked, spec, format, name));
   for (const c of curves) tables.push(cutoffTable(c, several ? name(c.name) : '', format));
 
-  return { tables, methods: methodsText(result, spec, { smooth, percent, range, marked }), legend: legendText(result, spec, name, { smooth, range, marked }), alt: altText(result, spec, format, name) };
+  return { tables, methods: methodsText(result, spec, { smooth, percent, range, marked }), legend: legendText(result, spec, spoken, { smooth, range, marked }), alt: altText(result, spec, format, name) };
 }
 
 function accuracyTable(marked: readonly RocCurveResult[], spec: RocSpec, format: NumberFormat, name: (curve: string) => string): StatTable {
@@ -155,7 +157,8 @@ interface Wording {
   marked: readonly RocCurveResult[];
 }
 
-const diseaseText = (result: RocResult): string => (result.named ? plainText(result.positive) : 'disease');
+/** "sepsis", or "Malignant (against Benign)" when the table names the classes. */
+const diseaseText = (result: RocResult): string => (result.named ? `${plainText(result.positive)} (against ${plainText(result.negative)})` : result.disease);
 
 function methodsText(result: RocResult, spec: RocSpec, { smooth, percent, range, marked }: Wording & { percent: number }): string {
   const { comparisons, curves } = result;
@@ -163,7 +166,7 @@ function methodsText(result: RocResult, spec: RocSpec, { smooth, percent, range,
   const partial = partialRange(spec);
   const drawn = (count: number | null) => `${formatCount(count ?? 0)} stratified bootstrap samples`;
   const what = curves.length > 1 ? 'Receiver operating characteristic (ROC) curves were' : 'A receiver operating characteristic (ROC) curve was';
-  out.push(`${what} drawn to show how well ${curves.length > 1 && result.by !== 'groups' ? 'each test' : 'the test'} identifies patients with ${diseaseText(result)}${
+  out.push(`${what} drawn to show how well ${curves.length > 1 && result.by !== 'groups' ? 'each test' : 'the test'} tells patients with ${result.named ? plainText(result.positive) : result.disease} from ${result.named ? `those with ${plainText(result.negative)}` : 'those without'}${
     smooth ? ', smoothed with a binormal model fitted by least squares to the empirical points' : ''}.`);
   const resampled = smooth || partial !== null || spec.interval === 'bootstrap';
   out.push(`The ${partial ? `partial area under the curve (${range}${partial.corrected ? ', with McClish’s correction' : ''})` : 'area under the curve (AUC)'} is given with a ${percent}% confidence interval ${
@@ -197,11 +200,12 @@ function legendText(result: RocResult, spec: RocSpec, name: (curve: string) => s
   const { curves } = result;
   const first = curves[0]!;
   const out: string[] = [];
-  const subject = result.by === 'groups' ? `of ${plainText(first.data.marker)} for ${diseaseText(result)} in ${list(curves.map((c) => name(c.name)))}`
+  const subject = result.by === 'groups' ? `of ${withoutUnit(plainText(first.data.marker))} for ${diseaseText(result)} in ${list(curves.map((c) => name(c.name)))}`
     : `of ${list(curves.map((c) => name(c.name)))} for ${diseaseText(result)}`;
   out.push(`${smooth ? 'Smoothed receiver' : 'Receiver'} operating characteristic ${curves.length > 1 ? 'curves' : 'curve'} ${subject}.`);
   const same = curves.every((c) => c.roc.cases === first.roc.cases && c.roc.controls === first.roc.controls);
-  const count = (c: RocCurveResult) => `${formatCount(c.roc.cases)} patients with and ${formatCount(c.roc.controls)} without ${diseaseText(result)}`;
+  const count = (c: RocCurveResult) => (result.named ? `${formatCount(c.roc.cases)} patients classed as ${plainText(result.positive)} and ${formatCount(c.roc.controls)} as ${plainText(result.negative)}`
+    : `${formatCount(c.roc.cases)} patients with and ${formatCount(c.roc.controls)} without ${result.disease}`);
   out.push(same && (result.by === 'markers' || curves.length === 1) ? `Based on ${count(first)}.`
     : `Based on ${curves.map((c) => `${count(c)} (${name(c.name)})`).join('; ')}.`);
   if (spec.diagonal) out.push('The dashed diagonal is a test that is no better than chance.');
@@ -209,17 +213,17 @@ function legendText(result: RocResult, spec: RocSpec, name: (curve: string) => s
   if (curves.some((c) => c.band)) out.push(`Shaded bands are ${Math.round(spec.level * 100)}% confidence intervals of the sensitivity.`);
   if (range) out.push(`The partial area covers ${range}${spec.shade ? ' (shaded)' : ''}.`);
   if (marked.length) {
-    const label = spec.cutoffLabel === 'short' ? `, labelled with its value and (specificity, sensitivity)` : spec.cutoffLabel === 'none' ? '' : ', labelled with its value';
+    const label = spec.cutoffLabel === 'short' ? `, labelled with its value and (specificity, sensitivity)` : spec.cutoffLabel === 'none' ? '' : spec.cutoffLabel === 'words' ? ', labelled with its value, sensitivity and specificity' : ', labelled with its value';
     const rule = spec.cutoff === 'value' ? 'the chosen cut-off' : spec.cutoff === 'youden' ? 'the cut-off with the highest Youden index'
       : spec.cutoff === 'topleft' ? 'the cut-off closest to the top left corner' : `the cut-off chosen for a ${spec.cutoff} of at least ${Math.round(spec.cutoffTarget * 1000) / 10}%`;
     out.push(`${marked.length > 1 ? 'Points mark' : 'The point marks'} ${rule}${smooth ? ' on the observed curve' : ''}${label}.`);
   }
   const { comparisons } = result;
   if (comparisons) {
-    out.push(`${comparisons.pairs.length > 1 && spec.comparison !== 'overall' ? 'P values for pairs of curves are corrected with Holm’s method' : 'The P value is'
-    }${comparisons.pairs.length > 1 && spec.comparison !== 'overall' ? '' : ` from ${comparisons.method === 'delong' ? 'DeLong’s test' : 'a bootstrap test'}`}.`);
+    const test = comparisons.method === 'delong' ? 'DeLong’s test' : 'a bootstrap test';
+    out.push(comparisons.pairs.length > 1 && spec.comparison !== 'overall' ? `P values are from ${test}, with Holm’s correction.` : `The P value is from ${test}.`);
   }
-  out.push(`${spec.showArea ? `AUC, area under the curve; CI, confidence interval` : ''}${spec.showArea ? '.' : ''}`);
+  if (spec.showArea) out.push('AUC, area under the curve; CI, confidence interval.');
   return out.filter(Boolean).join(' ');
 }
 

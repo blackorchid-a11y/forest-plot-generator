@@ -169,7 +169,7 @@ describe('what the figure says', () => {
     expect(told.tables.map((t) => t.title)).toEqual(['Area under the curve', 'Comparison of curves', 'At the cut-off',
       'All cut-offs: value 1', 'All cut-offs: value 2', 'All cut-offs: value 3']);
     expect(told.methods).toMatch(/DeLong.*Holm.*Youden.*Bayes/s);
-    expect(told.legend).toContain('41 patients with and 72 without Poor');
+    expect(told.legend).toContain('41 patients classed as Poor and 72 as Good');
     expect(told.alt).toContain('0.73 (0.63–0.83)');
     expect(JSON.stringify(told)).not.toMatch(/NaN|undefined|\*|\bInfinity/);
     for (const table of told.tables) for (const row of table.rows) expect(row).toHaveLength(table.columns.length);

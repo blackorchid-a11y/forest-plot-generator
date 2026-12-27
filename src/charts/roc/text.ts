@@ -38,7 +38,8 @@ const round = (value: number, places: number, up: boolean): number => {
 export function readableCutoff(curve: RocCurveResult): { value: number; decimals: number } {
   const { value, next } = curve.cutoff!;
   const { decimals } = curve;
-  if (!Number.isFinite(next)) return { value, decimals: Math.max(decimals, decimalsOf(value)) };
+  // A typed cut-off, or the lowest value of all, has no neighbour to keep away from.
+  if (!Number.isFinite(next)) return { value, decimals: decimalsOf(value) };
   const lower = curve.data.direction === 'lower';
   const enough = Math.max(0, 2 - Math.floor(Math.log10(Math.abs(value) || 1)));
   for (let places = Math.min(enough, decimals); places < decimals; places += 1) {

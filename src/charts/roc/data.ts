@@ -28,3 +28,15 @@ export const unitOf = (name: string): string => {
   const inside = BRACKETS.exec(name)?.[1]?.trim() ?? '';
   return UNIT.test(inside) ? inside : '';
 };
+
+/** The name without its unit, for running text. */
+export const withoutUnit = (name: string): string => (unitOf(name) ? name.replace(BRACKETS, '').trim() : name);
+
+const VAGUE = /^(outcome|disease|diagnosis|status|case|event|class|label|target|condition|response|gold ?standard|reference( standard)?|truth|disease ?status|y|enfermedad|diagn[oó]stico)\W*\d*$/i;
+
+/** What the patients have, from the heading of the outcome column: "Myocardial infarction" → "myocardial infarction". */
+export function diseaseName(heading: string): string {
+  const name = heading.trim();
+  if (!name || VAGUE.test(name)) return 'the disease';
+  return /^[A-Z][a-z]+(\s|$)/.test(name) && !/['’]s\b/.test(name) ? name[0]!.toLowerCase() + name.slice(1) : name;
+}
