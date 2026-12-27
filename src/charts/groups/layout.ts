@@ -69,10 +69,12 @@ export function groupsLayout(result: GroupsResult, spec: GroupsSpec, ctx: Layout
     kind: 'category', labels: looks.groups.map((g) => g.label), title: spec.x.title, edit: 'spec.x.title', target: 'axis.x',
     labelEdit: (i) => seriesTarget(looks.groups[i]!.name), sublabels: spec.showN ? groups.map((_, g) => `*n* = ${count(g)}`) : undefined
   };
+  const reached = reach(result.cells, result, spec, side);
   const value: NumericAxis = {
     kind: 'number', title: valueTitle(result, spec), edit: 'spec.y.title', target: 'axis.y', grid: spec.y.grid,
     count: upright ? undefined : Math.max(3, Math.min(8, Math.round(ctx.width / 62))),
-    request: { values: reach(result.cells, result, spec, side), options: spec.y, includeZero: display === 'bar' }
+    // An axis for amounts that are never negative does not go below 0.
+    request: { values: reached, options: spec.y, includeZero: display === 'bar', bounds: reached.every((v) => v >= 0) ? [0, null] : undefined }
   };
   const legend = { entries: legendEntries(result, spec, looks, paints, ctx), position: spec.legend };
   const notes = spec.showTest ? [testLine(result, style.numbers)] : [];
@@ -138,7 +140,7 @@ export function groupsLayout(result: GroupsResult, spec: GroupsSpec, ctx: Layout
     if (log) warnings.push('Bars on a logarithmic axis start at an arbitrary value, so compare their ends and not their lengths. Points or boxes suit this axis better.');
     else if (!scale.contains(0)) warnings.push('The axis does not start at 0, which makes the differences between bars look larger than they are.');
   }
-  const all = reach(result.cells, result, spec, side).filter((v) => !log || v > 0);
+  const all = reached.filter((v) => !log || v > 0);
   const cut = (spec.y.min !== null || spec.y.max !== null) && all.some((v) => !scale.contains(v));
   if (cut) warnings.push('Part of the data lies outside the limits of the axis.');
 

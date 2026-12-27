@@ -84,7 +84,8 @@ export function makeSigns(result: GroupsResult, spec: GroupsSpec, ctx: LayoutCon
     const length = lengthOf(frame);
     const height = (v: number) => Math.min(length, Math.max(0, Math.abs(pen.at(v) - startOf(frame))));
     return cells.map((cell, i) => {
-      const tops = reach([cell], result, spec, side).filter((v) => spec.y.scale !== 'log' || v > 0);
+      // A bar below 0 still reaches up to 0.
+      const tops = [...reach([cell], result, spec, side), ...(result.display === 'bar' ? [0] : [])].filter((v) => spec.y.scale !== 'log' || v > 0);
       const { centre, width } = slots[i]!;
       return { from: centre - width / 2, to: centre + width / 2, height: tops.length ? height(Math.max(...tops)) + sizes.body * 0.25 : 0 };
     });
