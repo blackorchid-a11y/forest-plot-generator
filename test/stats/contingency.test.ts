@@ -10,7 +10,7 @@ import { expectClose } from './close';
 interface Test { statistic: number; df: number; p: number }
 interface Expected {
   table: number[][]; chi: Test; fisher: number; cramer: number; linear: Test; kruskal: Test; trend?: { z: number; p: number }; yates?: Test; rd?: number[]; rr?: number[];
-  or?: number[]; mcnemar?: Test; mcnemarCorrected?: Test; mcnemarExact?: number; pairs?: { chi: number[]; fisher: number[] };
+  or?: number[]; mcnemar?: Test; mcnemarCorrected?: Test; mcnemarExact?: number; pairs?: { chi: number[]; fisher: number[]; ordered: number[] };
 }
 const same = (actual: Test | null | undefined, expected: Test, label: string) => {
   expect(actual?.df, label).toBe(expected.df);
@@ -52,6 +52,7 @@ describe('tables of counts match R', () => {
       if (r.pairs) {
         pairwiseTests(t, 'chi').forEach((p, i) => expectClose(p.adjusted, r.pairs!.chi[i]!, 1e-6, `pair ${i}`));
         pairwiseTests(t, 'fisher').forEach((p, i) => expectClose(p.adjusted, r.pairs!.fisher[i]!, 1e-6, `pair ${i}, Fisher`));
+        pairwiseTests(t, 'ordered').forEach((p, i) => expectClose(p.adjusted, r.pairs!.ordered[i]!, 1e-6, `pair ${i}, Kruskal-Wallis`));
       }
     });
   }

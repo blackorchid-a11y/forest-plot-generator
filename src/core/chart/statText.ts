@@ -31,6 +31,8 @@ export interface StatText {
   lines: string[];
   place: TextPlace;
   target: string;
+  /** Never on top of the marks, even in a corner that was asked for; above the graph instead. */
+  clear?: boolean;
   /** Marks of a frame that has been laid out. */
   marks: (frame: Frame) => readonly Mark[];
 }
@@ -48,7 +50,7 @@ const CORNERS: Corner[] = ['top-right', 'top-left', 'bottom-right', 'bottom-left
 const overlaps = (a: Rect, b: Rect): boolean =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-export function layoutFrameWithText(spec: FrameSpec, ctx: LayoutContext, { lines, place, target, marks }: StatText): FrameWithText {
+export function layoutFrameWithText(spec: FrameSpec, ctx: LayoutContext, { lines, place, target, clear = false, marks }: StatText): FrameWithText {
   const frame = layoutFrame(spec, ctx);
   if (!lines.length) return { frame, nodes: [], box: null };
   const { sizes, style } = ctx;
@@ -77,7 +79,7 @@ export function layoutFrameWithText(spec: FrameSpec, ctx: LayoutContext, { lines
         return [{ corner, box, covered }];
       });
       const best = options.reduce<(typeof options)[number] | null>((a, b) => (!a || b.covered < a.covered ? b : a), null);
-      if (best && (place !== 'auto' || best.covered === 0)) {
+      if (best && ((place !== 'auto' && !clear) || best.covered === 0)) {
         const { box, corner, covered } = best;
         const right = corner.endsWith('right');
         const nodes: SceneNode[] = lines.map((value, i) =>
@@ -117,7 +119,8 @@ export function layoutFrameWithText(spec: FrameSpec, ctx: LayoutContext, { lines
   // The title of a very short y axis reaches above it, into text that starts further left.
   const reach = left < raised.plot.x ? Math.max(0, (MIN_TITLE_LENGTH - raised.plot.height) / 2) : 0;
   if (reach) raised = raise(height + reach);
-  const top = raised.plot.y - height - reach;
+  // Whatever has its own room above the graph, such as brackets, stays below the text.
+  const top = raised.plot.y - (spec.headroom ?? 0) - height - reach;
   return {
     frame: raised, box: null,
     nodes: [group(items.map((i) => text(left + i.x, top + row * (i.row + 0.78), i.value, sizes.body, { target })), { target })]

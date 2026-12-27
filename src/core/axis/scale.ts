@@ -1,4 +1,4 @@
-import { decimalsFor, DEFAULT_NUMBER_FORMAT, formatFixed, formatPlain, type NumberFormat } from '../format/numbers';
+import { decimalsFor, DEFAULT_NUMBER_FORMAT, formatCount, formatFixed, formatPlain, type NumberFormat } from '../format/numbers';
 
 export type ScaleType = 'linear' | 'log';
 
@@ -21,6 +21,8 @@ export interface Domain {
   min: number;
   max: number;
   ticks: number[];
+  /** Labels without a minus sign, for bars that run both ways from a middle. */
+  absolute?: boolean;
   /** Shown next to the axis when the user's own limits could not be used. */
   problem?: string;
 }
@@ -229,9 +231,10 @@ export function makeScale(domain: Domain, from: number, to: number): Scale {
  * throughout (0.0, 0.5, 1.0); a log axis writes each value as it is.
  */
 export function tickLabels(domain: Domain, format: NumberFormat = DEFAULT_NUMBER_FORMAT): string[] {
-  if (domain.type === 'log') return domain.ticks.map((t) => formatPlain(t, format));
+  const plain = (t: number) => (Number.isInteger(t) && Math.abs(t) < 1e9 ? formatCount(t) : formatPlain(t, format));
+  if (domain.type === 'log') return domain.ticks.map(plain);
   const largest = Math.max(0, ...domain.ticks.map(Math.abs));
   if (largest >= 1e9 || (largest > 0 && largest < 1e-5)) return domain.ticks.map((t) => formatPlain(t, format));
   const decimals = Math.max(0, ...domain.ticks.map((t) => decimalsFor(t)));
-  return domain.ticks.map((t) => formatFixed(t, decimals, format));
+  return domain.ticks.map((t) => (domain.absolute ? Math.abs(t) : t)).map((t) => (decimals ? formatFixed(t, decimals, format) : plain(t)));
 }

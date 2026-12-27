@@ -1,6 +1,6 @@
 import type { Domain } from '@core/axis/scale';
 import type { LayoutContext, PanelLayout } from '@core/chart/contract';
-import { type Frame, type FrameSpec, layoutFrame } from '@core/chart/frame';
+import { type Frame, type FrameSpec, layoutFrame, type NumericAxis } from '@core/chart/frame';
 import { alongLine, type LabelRequest, placeLabels } from '@core/chart/pointLabels';
 import { resolveSeries, type Series, seriesLegend } from '@core/chart/series';
 import { layoutFrameWithText, type Mark } from '@core/chart/statText';
@@ -43,7 +43,7 @@ export function funnelLayout(result: FunnelResult, spec: FunnelSpec, ctx: Layout
   const withLimits = spec.yShows !== 'n' && spec.limits;
   const withContours = spec.yShows !== 'n' && spec.contours;
 
-  const yRequest: FrameSpec['y']['request'] = {
+  const yRequest: NumericAxis['request'] = {
     values: heights, options: { ...spec.y, scale: spec.yShows === 'n' ? spec.y.scale : 'linear' }, bounds: [0, null],
     includeZero: spec.yShows === 'se', padding: 0.03
   };

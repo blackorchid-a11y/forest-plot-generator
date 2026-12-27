@@ -1,7 +1,9 @@
 import type { DrawContext } from './axis/draw';
 import { group, line, marker, type MarkerShape, rect, text } from './scene/build';
+import { hatch } from './scene/hatch';
 import type { SceneNode } from './scene/types';
 import { type Field, oneOf } from './spec';
+import { inkOn } from './style';
 import { centreShift, lineHeight, measureText, wrapText } from './text/measure';
 
 export type LegendPosition = 'top' | 'bottom' | 'right' | 'inside-top-left' | 'inside-top-right'
@@ -23,13 +25,17 @@ export const legendField = (fallback: LegendPosition): Field<LegendPosition> => 
 
 export interface LegendEntry {
   label: string;
+  /** Follows the label but is not part of it when it is edited, such as "(n = 40)". */
+  small?: string;
   color: string;
-  /** What stands beside the label. */
-  key: 'line' | 'swatch' | 'marker' | 'line-marker';
+  /** What stands beside the label; a title has nothing and goes first. */
+  key: 'line' | 'swatch' | 'marker' | 'line-marker' | 'title';
   dash?: number[];
   shape?: MarkerShape;
   fill?: string;
   fillOpacity?: number;
+  /** Pattern of a swatch, for figures without colour. */
+  hatch?: number;
   /** Setting to edit when the label is double-clicked. */
   edit?: string;
   target?: string;
@@ -54,11 +60,11 @@ export function layoutLegend(
   const rowHeight = lineHeight(sizes.body) * 1.08;
   const gap = sizes.body * 1.6;
   const keyWidth = (entry: LegendEntry) =>
-    entry.key === 'line' || entry.key === 'line-marker' ? sizes.body * 2.1 : entry.key === 'swatch' ? sizes.body * 1.05 : sizes.body * 0.85;
+    entry.key === 'title' ? -KEY_GAP : entry.key === 'line' || entry.key === 'line-marker' ? sizes.body * 2.1 : entry.key === 'swatch' ? sizes.body * 1.05 : sizes.body * 0.85;
 
   const items = entries.map((entry) => {
     const kw = keyWidth(entry);
-    const lines = wrapText(entry.label, font, Math.max(maxWidth - kw - KEY_GAP, sizes.body * 2));
+    const lines = wrapText(entry.small ? `${entry.label} ${entry.small}` : entry.label, font, Math.max(maxWidth - kw - KEY_GAP, sizes.body * 2));
     return { entry, kw, lines, width: kw + KEY_GAP + Math.max(...lines.map((l) => measureText(l, font))) };
   });
   const nodes: SceneNode[] = [];
@@ -68,13 +74,18 @@ export function layoutLegend(
   let widest = 0;
   // Columns line up when the entries share a common width and wrap.
   const total = items.reduce((sum, item) => sum + item.width + gap, -gap);
-  const cell = total > maxWidth ? Math.max(...items.map((i) => i.width)) + gap : 0;
+  const wraps = total > maxWidth;
+  const common = Math.max(0, ...items.filter((i) => i.entry.key !== 'title').map((i) => i.width)) + gap;
+  const cell = wraps && common * 2 - gap <= maxWidth ? common : 0;
+  let afterTitle = false;
   for (const { entry, kw, lines, width } of items) {
-    if (column ? nodes.length > 0 : x > 0 && x + width > maxWidth) {
+    // When the rest does not fit beside it, a title has a line of its own.
+    if (column ? nodes.length > 0 : (wraps && afterTitle) || (x > 0 && x + width > maxWidth)) {
       x = 0;
       top += height;
       height = 0;
     }
+    afterTitle = entry.key === 'title';
     height = Math.max(height, rowHeight + (lines.length - 1) * lineHeight(sizes.body));
     const y = top + rowHeight * 0.5;
     const parts: SceneNode[] = [];
@@ -91,10 +102,14 @@ export function layoutLegend(
       parts.push(rect(x, y - s / 2, s, s, {
         fill: entry.fill ?? entry.color, fillOpacity: entry.fillOpacity, stroke: entry.color, strokeWidth: style.axisWidth
       }));
+      const lines = hatch({ x, y: y - s / 2, width: s, height: s }, entry.hatch ?? 0, inkOn(entry.fill ?? entry.color));
+      if (lines) parts.push(lines);
     }
-    lines.forEach((value, i) => {
-      parts.push(text(x + kw + KEY_GAP, y + shift + i * lineHeight(sizes.body), value, sizes.body, { edit: lines.length === 1 ? entry.edit : undefined }));
-    });
+    const left = x + kw + KEY_GAP;
+    if (lines.length === 1) {
+      parts.push(text(left, y + shift, entry.label, sizes.body, { edit: entry.edit }));
+      if (entry.small) parts.push(text(left + measureText(`${entry.label} `, font), y + shift, entry.small, sizes.body));
+    } else lines.forEach((value, i) => { parts.push(text(left, y + shift + i * lineHeight(sizes.body), value, sizes.body)); });
     nodes.push(group(parts, { target: entry.target ?? 'legend' }));
     widest = Math.max(widest, x + width);
     x += cell ? Math.max(cell, width + gap) : width + gap;

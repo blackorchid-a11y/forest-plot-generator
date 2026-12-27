@@ -38,7 +38,8 @@ one <- function(m) {
   if (k > 2) {
     pairs <- combn(k, 2)
     out$pairs <- list(chi = p.adjust(apply(pairs, 2, function(j) { s <- m[, j]; suppressWarnings(chisq.test(s[rowSums(s) > 0, ], correct = FALSE)$p.value) }), "holm"),
-                      fisher = p.adjust(apply(pairs, 2, function(j) fisher.test(m[, j])$p.value), "holm"))
+                      fisher = p.adjust(apply(pairs, 2, function(j) fisher.test(m[, j])$p.value), "holm"),
+                      ordered = p.adjust(apply(pairs, 2, function(j) { s <- long[long$col %in% j, ]; kruskal.test(s$row, s$col)$p.value }), "holm"))
   }
   out
 }

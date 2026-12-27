@@ -1,5 +1,5 @@
 import { chiSquareUpper, logChoose, normalQuantile, normalTwoSided } from './distributions';
-import { fisherTest } from './fisher';
+import { fisherTest, STEP_LIMIT } from './fisher';
 import { wilson } from './proportion';
 import { holm, type Interval, sum } from './summary';
 
@@ -226,16 +226,22 @@ export interface PairTest {
   p: number;
   /** After Holm's adjustment for the number of pairs. */
   adjusted: number;
+  /** Standard error of P, when Fisher's test had to be simulated. */
+  error?: number;
 }
 
 /** Compares every two groups with the same test and adjusts by Holm's method. */
-export function pairwiseTests(counts: Counts, test: 'chi' | 'fisher'): PairTest[] {
+export function pairwiseTests(counts: Counts, test: 'chi' | 'fisher' | 'ordered'): PairTest[] {
   const k = counts[0]?.length ?? 0;
   const pairs: Omit<PairTest, 'adjusted'>[] = [];
   for (let a = 0; a < k; a += 1) {
     for (let b = a + 1; b < k; b += 1) {
       const t = counts.map((r) => [r[a]!, r[b]!]);
-      pairs.push({ a, b, p: (test === 'chi' ? chiSquareTest(t) : fisherTest(t))?.p ?? NaN });
+      if (test === 'fisher') {
+        // There can be many pairs, so each gets a part of the time of a single test.
+        const f = fisherTest(t, STEP_LIMIT / 4);
+        pairs.push({ a, b, p: f?.p ?? NaN, ...(f?.simulated ? { error: f.simulated.error } : {}) });
+      } else pairs.push({ a, b, p: (test === 'chi' ? chiSquareTest : orderedTest)(t)?.p ?? NaN });
     }
   }
   const adjusted = holm(pairs.map((x) => x.p));

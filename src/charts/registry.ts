@@ -1,5 +1,6 @@
 import { type AnyChart, CHART_TYPES, type ChartType, type GalleryEntry, type Panel } from '@core/chart/contract';
 import { type Dataset, datasetFromRoles, newId } from '@core/data/dataset';
+import { categories } from './categories';
 import { forest } from './forest';
 import { funnel } from './funnel';
 import { scatter } from './scatter';
@@ -10,7 +11,8 @@ import { scatter } from './scatter';
 const modules: Partial<Record<ChartType, AnyChart>> = {
   forest,
   funnel,
-  scatter
+  scatter,
+  categories
 };
 
 export const chartFor = (type: ChartType): AnyChart => {

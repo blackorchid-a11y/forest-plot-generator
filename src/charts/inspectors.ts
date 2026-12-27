@@ -1,4 +1,5 @@
 import type { ChartType } from '@core/chart/contract';
+import { CategoriesInspector } from './categories/Inspector';
 import { ForestInspector } from './forest/Inspector';
 import { FunnelInspector } from './funnel/Inspector';
 import type { AnyInspector } from './inspector';
@@ -9,5 +10,6 @@ import { ScatterInspector } from './scatter/Inspector';
 export const inspectors: Partial<Record<ChartType, AnyInspector>> = {
   forest: ForestInspector,
   funnel: FunnelInspector,
-  scatter: ScatterInspector
+  scatter: ScatterInspector,
+  categories: CategoriesInspector
 };

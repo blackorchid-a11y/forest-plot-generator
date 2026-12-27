@@ -1,7 +1,7 @@
 import { line, text } from '../scene/build';
 import type { SceneNode } from '../scene/types';
 import type { FigureStyle, TextSizes } from '../style';
-import { centreShift, lineHeight, lineMetrics, measureText, wrapText } from '../text/measure';
+import { centreShift, lineHeight, lineMetrics, measureText, truncateText, wrapText } from '../text/measure';
 import { type Domain, type Scale, tickLabels } from './scale';
 
 export interface DrawContext {
@@ -142,56 +142,79 @@ export type CategoryMode = 'flat' | 'angled';
 export interface CategoryLayout {
   mode: CategoryMode;
   lines: string[][];
+  /** How many of the lines are the label itself; the rest is its small print. */
+  own: number[];
   height: number;
   titleLines: string[];
   /** Room a slanted first label needs to the left of its own position. */
   overhang: number;
+  /** There is no room for all names: some are shortened or left out. */
+  cut: boolean;
 }
 
-/** Category labels wrap onto up to three lines, and slant only if that fails. */
-export function categorySize(labels: readonly string[], band: number, title: string, width: number, ctx: DrawContext): CategoryLayout {
+/**
+ * Category labels wrap onto up to three lines, and slant only if that fails;
+ * slanted ones are shortened to `longest`. `small` holds a line under each,
+ * such as "(n = 40)".
+ */
+export function categorySize(
+  labels: readonly string[], band: number, title: string, width: number, ctx: DrawContext,
+  { small = [], longest: limit = Infinity }: { small?: readonly string[]; longest?: number } = {}
+): CategoryLayout {
   const { style, sizes } = ctx;
   const font = { family: style.font, size: sizes.body };
   const room = Math.max(band - sizes.body * 0.5, 1);
   const wrapped = labels.map((label) => wrapText(label, font, room));
-  const splitsWords = labels.some((label) => label.split(/\s+/).some((word) => measureText(word, font) > room));
+  const under = labels.map((_, i) => (small[i] ? wrapText(small[i], font, room) : []));
+  const own = wrapped.map((l) => l.length);
+  const splitsWords = [...labels, ...small].some((label) => label.split(/ |\n/).some((word) => measureText(word, font) > room));
   const titleLines = title.trim() ? wrapText(title, font, Math.max(width, 60)) : [];
   const titleHeight = titleLines.length ? TITLE_GAP + lineHeight(sizes.body) * titleLines.length : 0;
   const top = style.tickLength + TICK_GAP;
   if (!splitsWords && wrapped.every((l) => l.length <= 3)) {
-    const rows = Math.max(1, ...wrapped.map((l) => l.length));
-    return { mode: 'flat', lines: wrapped, height: top + rows * lineHeight(sizes.body) + titleHeight, titleLines, overhang: 0 };
+    const lines = wrapped.map((l, i) => [...l, ...under[i]!]);
+    const rows = Math.max(1, ...lines.map((l) => l.length));
+    return { mode: 'flat', lines, own, height: top + rows * lineHeight(sizes.body) + titleHeight, titleLines, overhang: 0, cut: false };
   }
-  const longest = Math.max(0, ...labels.map((label) => measureText(label.replace(/\s*\n\s*/g, ' '), font)));
+  const single = labels.map((label, i) => `${label.replace(/\s*\n\s*/g, ' ')}${small[i] ? ` ${small[i]}` : ''}`);
+  const shown = single.map((label) => truncateText(label, font, limit));
+  const longest = Math.max(0, ...shown.map((label) => measureText(label, font)));
   const slant = Math.SQRT1_2;
   return {
     mode: 'angled',
-    lines: labels.map((label) => [label.replace(/\s*\n\s*/g, ' ')]),
+    lines: shown.map((label) => [label]),
+    own: shown.map((label, i) => (small[i] || label !== labels[i] ? 0 : 1)),
     height: top + longest * slant + sizes.body * 0.9 + titleHeight,
     titleLines,
-    overhang: longest * slant
+    overhang: longest * slant,
+    cut: band < angledSpacing(ctx) || shown.some((label, i) => label !== single[i])
   };
 }
 
+/** Distance slanted labels need between them; closer together, only some are written. */
+export const angledSpacing = (ctx: DrawContext): number => ctx.sizes.body * 1.45;
+
 export function drawCategoryAxis(
   centres: readonly number[], from: number, to: number, y: number, layout: CategoryLayout, ctx: DrawContext,
-  { target = 'axis.x', edit, ticks = true, labelEdit, page }: {
-    target?: string; edit?: string; ticks?: boolean; labelEdit?: (index: number) => string | undefined; page?: number;
+  { target = 'axis.x', edit, ticks = true, showLine = true, labelEdit, page }: {
+    target?: string; edit?: string; ticks?: boolean; showLine?: boolean; labelEdit?: (index: number) => string | undefined; page?: number;
   } = {}
 ): SceneNode[] {
   const { style, sizes } = ctx;
   const stroke = { stroke: style.ink, strokeWidth: style.axisWidth, target };
-  const nodes: SceneNode[] = [line(from, y, to, y, { ...stroke, cap: 'square' })];
+  const nodes: SceneNode[] = showLine ? [line(from, y, to, y, { ...stroke, cap: 'square' })] : [];
   const top = y + style.tickLength + TICK_GAP;
+  const every = layout.mode === 'angled' && centres.length > 1 ? Math.ceil(angledSpacing(ctx) / (centres[1]! - centres[0]!)) : 1;
   centres.forEach((x, i) => {
-    if (ticks) nodes.push(line(x, y, x, y + style.tickLength, stroke));
+    if (ticks && showLine) nodes.push(line(x, y, x, y + style.tickLength, stroke));
     const lines = layout.lines[i] ?? [];
+    const editable = layout.own[i] === 1 ? labelEdit?.(i) : undefined;
     if (layout.mode === 'angled') {
-      nodes.push(text(x + sizes.body * 0.3, top + sizes.body * 0.62, lines[0] ?? '', sizes.body, { anchor: 'end', rotate: -45, target }));
+      if (i % every === 0) nodes.push(text(x + sizes.body * 0.3, top + sizes.body * 0.62, lines[0] ?? '', sizes.body, { anchor: 'end', rotate: -45, target, edit: editable }));
     } else {
       lines.forEach((value, row) => {
         nodes.push(text(x, top + lineHeight(sizes.body) * (row + 0.76), value, sizes.body, {
-          anchor: 'middle', target, edit: lines.length === 1 ? labelEdit?.(i) : undefined
+          anchor: 'middle', target, edit: row === 0 ? editable : undefined
         }));
       });
     }
@@ -200,6 +223,70 @@ export function drawCategoryAxis(
     const bottom = y + layout.height;
     nodes.push(text(titleCentre(value, from, to, ctx, page), bottom - lineHeight(sizes.body) * (layout.titleLines.length - i - 0.78), value, sizes.body, {
       anchor: 'middle', target, edit: layout.titleLines.length === 1 ? edit : undefined
+    }));
+  });
+  return nodes;
+}
+
+export interface RowAxisLayout {
+  width: number;
+  lines: string[][];
+  own: number[];
+  titleLines: string[];
+  /** The axis is too short for all names, so some are left out. */
+  cut: boolean;
+}
+
+/** Category labels to the left of horizontal bars, wrapped to `room`. */
+export function rowAxisSize(
+  labels: readonly string[], room: number, title: string, height: number, ctx: DrawContext, small: readonly string[] = []
+): RowAxisLayout {
+  const { style, sizes } = ctx;
+  const font = { family: style.font, size: sizes.body };
+  const wrapped = labels.map((label) => wrapText(label, font, room));
+  const lines = wrapped.map((l, i) => {
+    const under = small[i];
+    if (!under) return l;
+    // The small print follows the label when both fit on one line.
+    const joined = `${l.at(-1)} ${under}`;
+    return measureText(joined, font) <= room && l.length > 1 ? [...l.slice(0, -1), joined] : [...l, ...wrapText(under, font, room)];
+  });
+  const titleLines = title.trim() ? wrapText(title, font, Math.max(height, MIN_TITLE_LENGTH)) : [];
+  const widest = Math.max(0, ...lines.flat().map((l) => measureText(l, font)));
+  return {
+    width: widest + TICK_GAP * 2 + (titleLines.length ? TITLE_GAP + 1 + lineHeight(sizes.body) * titleLines.length : 0),
+    lines, own: wrapped.map((l) => l.length), titleLines,
+    cut: Math.max(0, ...lines.map((l) => l.length)) * lineHeight(sizes.body) > height / Math.max(1, labels.length) + 0.5
+  };
+}
+
+/** Draws the vertical axis of horizontal bars, with its line at x. */
+export function drawRowAxis(
+  centres: readonly number[], x: number, from: number, to: number, layout: RowAxisLayout, ctx: DrawContext,
+  { target = 'axis.x', edit, labelEdit, showLine = true }: {
+    target?: string; edit?: string; labelEdit?: (index: number) => string | undefined; showLine?: boolean;
+  } = {}
+): SceneNode[] {
+  const { style, sizes } = ctx;
+  const row = lineHeight(sizes.body);
+  const shift = centreShift({ family: style.font, size: sizes.body });
+  const nodes: SceneNode[] = showLine ? [line(x, from, x, to, { stroke: style.ink, strokeWidth: style.axisWidth, cap: 'square', target })] : [];
+  let last = -Infinity;
+  centres.forEach((y, i) => {
+    const lines = layout.lines[i] ?? [];
+    const top = y - (lines.length * row) / 2;
+    // In a graph of a fixed height that is too low, some labels are left out.
+    if (top < last - 0.5) return;
+    last = top + lines.length * row;
+    lines.forEach((value, k) => {
+      nodes.push(text(x - TICK_GAP * 2, top + row * (k + 0.5) + shift, value, sizes.body, {
+        anchor: 'end', target, edit: k === 0 && layout.own[i] === 1 ? labelEdit?.(i) : undefined
+      }));
+    });
+  });
+  layout.titleLines.forEach((value, i) => {
+    nodes.push(text(x - layout.width + lineHeight(sizes.body) * i + sizes.body * 0.95, (from + to) / 2, value, sizes.body, {
+      anchor: 'middle', rotate: -90, target, edit: layout.titleLines.length === 1 ? edit : undefined
     }));
   });
   return nodes;

@@ -4,7 +4,7 @@ import { parseNumber } from '@core/data/parse';
 import { ChoiceField, NumberInput, SwitchField, TextField } from './controls';
 
 /** Settings of one numeric axis: title, scale, limits, ticks and gridlines. */
-export function AxisFields({ value, onChange, automaticTitle, logLabel, allowLog = true, showTitle = true, grid = true }: {
+export function AxisFields({ value, onChange, automaticTitle, logLabel, allowLog = true, showTitle = true, grid = true, fromZero = false }: {
   value: AxisOptions;
   onChange: (value: AxisOptions) => void;
   /** Shown as the placeholder of the title. */
@@ -13,6 +13,8 @@ export function AxisFields({ value, onChange, automaticTitle, logLabel, allowLog
   allowLog?: boolean;
   showTitle?: boolean;
   grid?: boolean;
+  /** Bars start at 0, so only the end of the axis can be chosen. */
+  fromZero?: boolean;
 }) {
   const set = (patch: Partial<AxisOptions>) => onChange({ ...value, ...patch });
   const limitsId = useId();
@@ -25,9 +27,9 @@ export function AxisFields({ value, onChange, automaticTitle, logLabel, allowLog
           options={[{ value: 'linear', label: 'Linear' }, { value: 'log', label: logLabel ?? 'Logarithmic' }]} />
       )}
       <div className="field">
-        <label id={limitsId}>From, to</label>
+        <label id={limitsId}>{fromZero ? 'Up to' : 'From, to'}</label>
         <div className="field-control field-pair" role="group" aria-labelledby={limitsId}>
-          <NumberInput ariaLabel="Axis starts at" auto="Auto" value={value.min} onChange={(min) => set({ min })} step={value.scale === 'log' ? 0.1 : 1} />
+          {!fromZero && <NumberInput ariaLabel="Axis starts at" auto="Auto" value={value.min} onChange={(min) => set({ min })} step={value.scale === 'log' ? 0.1 : 1} />}
           <NumberInput ariaLabel="Axis ends at" auto="Auto" value={value.max} onChange={(max) => set({ max })} step={value.scale === 'log' ? 0.1 : 1} />
         </div>
         {wrongOrder && <p className="field-help field-problem">The start has to be below the end, so automatic limits are used.</p>}

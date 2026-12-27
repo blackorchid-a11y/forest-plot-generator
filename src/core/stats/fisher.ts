@@ -14,22 +14,22 @@ export interface FisherTest {
 /** As fisher.test: tables this close to the observed one count as equally likely. */
 const SLACK = 1e-7;
 /** Steps after which the exact calculation gives up; about 150 ms. */
-const STEP_LIMIT = 4e6;
+export const STEP_LIMIT = 4e6;
 const SIMULATIONS = 10000;
 
 const cache = new Map<string, FisherTest>();
 
-/** Two-sided P for a table given as rows of counts. Null when a margin leaves nothing to compare. */
-export function fisherTest(table: readonly (readonly number[])[]): FisherTest | null {
+/** Two-sided P for a table given as rows of counts, simulated when it takes more than `limit` steps. Null when a margin leaves nothing to compare. */
+export function fisherTest(table: readonly (readonly number[])[], limit = STEP_LIMIT): FisherTest | null {
   const rows = table.filter((r) => sum(r) > 0);
   const columns = (rows[0] ?? []).map((_, j) => rows.map((r) => r[j]!)).filter((c) => sum(c) > 0);
   if (rows.length < 2 || columns.length < 2) return null;
   // The shorter side makes the states of the network, the longer its stages.
   const sides = rows.length <= columns.length ? columns : columns[0]!.map((_, i) => columns.map((c) => c[i]!));
-  const key = JSON.stringify(sides);
+  const key = `${limit}:${JSON.stringify(sides)}`;
   const known = cache.get(key);
   if (known) return known;
-  const p = exactP(sides);
+  const p = exactP(sides, limit);
   const result: FisherTest = p === null ? simulatedP(sides) : { p, simulated: null };
   if (cache.size > 500) cache.clear();
   cache.set(key, result);
@@ -53,7 +53,7 @@ interface Node {
  * ending is, or none is, as unlikely as the observed table are settled at once;
  * only the rest are followed. Null when it takes too long.
  */
-function exactP(lines: readonly number[][]): number | null {
+function exactP(lines: readonly number[][], limit: number): number | null {
   const margin = lines[0]!.map((_, i) => sum(lines.map((l) => l[i]!))).sort((a, b) => a - b);
   const width = margin.length;
   // Large lines first keeps the number of nodes down.
@@ -74,7 +74,7 @@ function exactP(lines: readonly number[][]): number | null {
     const after = new Array<number>(width).fill(0);
     for (let i = width - 2; i >= 0; i -= 1) after[i] = after[i + 1]! + rest[i + 1]!;
     const place = (i: number, left: number): void => {
-      if (steps > STEP_LIMIT) return;
+      if (steps > limit) return;
       if (i === width - 1) {
         cells[i] = left;
         steps += cost;
@@ -131,7 +131,7 @@ function exactP(lines: readonly number[][]): number | null {
     const following = new Map<string, Node>();
     for (const { rest, past } of nodes.values()) {
       const [low, high] = bound(stage, rest);
-      if (steps > STEP_LIMIT) return null;
+      if (steps > limit) return null;
       const open: Path[] = [];
       for (const path of past.values()) {
         if (path.log + high <= cut) p += path.weight * Math.exp(path.log + everything(stage, rest) - all);
@@ -159,7 +159,7 @@ function exactP(lines: readonly number[][]): number | null {
           }
         });
       }
-      if (steps > STEP_LIMIT) return null;
+      if (steps > limit) return null;
     }
     nodes = following;
   }
