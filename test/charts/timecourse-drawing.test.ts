@@ -70,6 +70,15 @@ describe('time course: drawing', () => {
     expectClean(crowded.scene);
   });
 
+  it('keeps names in the order of their lines when these run off the axis', () => {
+    const arms = ['Placebo', 'Low dose', 'High dose'];
+    const { scene, warnings } = draw({ direct: true, marks: 'none', y: { max: 30, min: 20 } }, rows(arms, [0, 4, 8]));
+    const heights = arms.map((a) => texts(scene).find((t) => t.node.text === a)!.node.y);
+    expect(heights).toEqual([...heights].sort((a, b) => a - b));
+    expect(arms.flatMap((a) => has(scene, `series:${a}`)).filter((n) => n.kind === 'line')).toEqual([]);
+    expect(warnings.join()).toContain('outside the limits');
+  });
+
   it('shades a period, names it above the plot, and lists the number measured', () => {
     const { scene } = draw({ periods: [{ from: '4', to: '8', label: 'Infusion', color: null }], showN: true, reference: 50, referenceLabel: 'Target' }, rows(['A', 'B'], [0, 4, 8, 12]));
     const [shade] = has(scene, 'time.periods').filter((n) => n.kind === 'rect') as { x: number; width: number }[];

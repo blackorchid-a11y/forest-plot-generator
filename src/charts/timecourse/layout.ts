@@ -146,13 +146,17 @@ function draw(result: TimeResult, spec: TimeSpec, ctx: LayoutContext, packed = f
   const withLine = reference !== null && Boolean(referenceLabel) && !packed;
   /** Where the lines end that have a name beside them. */
   const pointsIn = ({ plot, x, y }: Frame, at: Places) => {
-    const within = (v: number) => Math.max(plot.y, Math.min(plot.y + plot.height, at.y(v)));
+    // A line that ends outside the axis limits keeps its place in the order, but has no end to lead to.
+    const within = (v: number) => {
+      const inside = Math.max(plot.y, Math.min(plot.y + plot.height, at.y(v)));
+      return { y: inside + (at.y(v) - inside) * 1e-6, outside: Math.abs(at.y(v) - inside) > 0.5 };
+    };
     const own = !direct ? [] : series.map((_, g) => {
       const t = lastOf(g);
-      return t < 0 ? { x: xOf(plot, x, places.length - 1), y: y.from, early: false }
-        : { x: at.x(g, t) + at.marker / 2, y: within(cells[g]![t]!.shown!.value), early: t < places.length - 1 };
+      return t < 0 ? { x: xOf(plot, x, places.length - 1), y: y.from, outside: false, early: false }
+        : { x: at.x(g, t) + at.marker / 2, ...within(cells[g]![t]!.shown!.value), early: t < places.length - 1 };
     });
-    return withLine ? [...own, { x: plot.x + plot.width, y: within(reference), early: false }] : own;
+    return withLine ? [...own, { x: plot.x + plot.width, ...within(reference), early: false }] : own;
   };
   /** Places of the names, clear of the signs above the last time. */
   const namesIn = (frame: Frame, at: Places, plan: SignPlan) => {

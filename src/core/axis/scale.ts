@@ -167,9 +167,14 @@ export function resolveDomain(request: DomainRequest): Domain {
   high = fixedHigh ?? high;
 
   if (!log && toTicks && !asked.length) {
-    const step = niceStep(high - low, count);
-    if (fixedLow === null) low = Math.max(clean(Math.floor(low / step + 1e-6) * step), bounds?.[0] ?? -Infinity);
-    if (fixedHigh === null) high = Math.min(clean(Math.ceil(high / step - 1e-6) * step), bounds?.[1] ?? Infinity);
+    // Reaching for the next tick can make the range so wide that a larger step
+    // suits it; without a second look the axis would end between two ticks.
+    let step = 0;
+    for (let pass = 0; pass < 3 && step !== niceStep(high - low, count); pass += 1) {
+      step = niceStep(high - low, count);
+      if (fixedLow === null) low = Math.max(clean(Math.floor(low / step + 1e-6) * step), bounds?.[0] ?? -Infinity);
+      if (fixedHigh === null) high = Math.min(clean(Math.ceil(high / step - 1e-6) * step), bounds?.[1] ?? Infinity);
+    }
   }
   if (log && toTicks && !asked.length) {
     // Extend to the next tick when that costs little width.

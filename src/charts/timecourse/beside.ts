@@ -47,16 +47,16 @@ export function placeEnds(plan: EndPlan, wanted: readonly number[], plot: Rect):
 }
 
 /** Names at the ends of the lines, starting at `left`. */
-export function drawEnds(labels: readonly EndLabel[], plan: EndPlan, at: readonly number[], ends: readonly { x: number; y: number; early: boolean }[], left: number, ctx: LayoutContext): SceneNode[] {
+export function drawEnds(labels: readonly EndLabel[], plan: EndPlan, at: readonly number[], ends: readonly { x: number; y: number; early: boolean; outside: boolean }[], left: number, ctx: LayoutContext): SceneNode[] {
   const { size } = plan;
   const step = lineStep(size);
   const shift = centreShift({ family: ctx.style.font, size });
   return labels.flatMap((label, i) => {
     const lines = plan.lines[i]!;
     const nodes: SceneNode[] = [];
-    const { x, y, early } = ends[i]!;
+    const { x, y, early, outside } = ends[i]!;
     // A fine line leads from a line that ends early, or whose name had to move.
-    if (early || Math.abs(at[i]! - y) > step * 0.55) {
+    if (!outside && (early || Math.abs(at[i]! - y) > step * 0.55)) {
       nodes.push(line(x + size * 0.25, y, left - size * 0.25, at[i]!, { stroke: label.color, strokeWidth: ctx.style.axisWidth * 0.7, target: label.target }));
     }
     lines.forEach((value, k) => nodes.push(text(left, at[i]! + (k - (lines.length - 1) / 2) * step + shift, value, size, {
