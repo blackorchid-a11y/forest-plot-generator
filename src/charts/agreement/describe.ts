@@ -20,8 +20,8 @@ export function agreementDescribe(result: AgreementResult, spec: AgreementSpec, 
   const ratio = spec.difference === 'ratio';
   const [a, b] = [plainText(result.a), plainText(result.b)];
   const suffix = spec.difference === 'percent' ? ', %' : ratio ? '' : result.unit ? `, ${result.unit}` : '';
-  // One more decimal than in the figure, unless it already has many.
-  const places = result.decimals + (spec.decimals === null && result.decimals < 3 ? 1 : 0);
+  // One more decimal than in the figure, unless it already has enough.
+  const places = result.decimals + (spec.decimals === null && result.decimals < 2 ? 1 : 0);
   const show = (e: Estimate, decimals = places): string => (Number.isNaN(e.value) ? '' : Number.isNaN(e.low) ? formatFixed(e.value, decimals, format)
     : formatEstimate(e.value, e.low, e.high, { decimals }, format));
   const interval = `${Math.round(spec.level * 100)}% CI`;
@@ -62,11 +62,16 @@ export function agreementDescribe(result: AgreementResult, spec: AgreementSpec, 
   const checks: string[][] = [];
   const significant = (value: number) => formatFixed(value, Math.min(6, Math.max(2, 2 - Math.floor(Math.log10(Math.abs(value) || 1)))), format);
   if (trend) {
-    checks.push([ratio ? 'Ratio changes with size' : 'Difference changes with size', `Slope ${significant(trend.line.slope)}`, formatPValue(trend.line.pSlope, format), ratio ? 'Regression of the log ratio on the log of the size' : 'Regression of the difference on the size of the measurement']);
-    checks.push(['Scatter changes with size', `Slope ${significant(trend.spread.slope)}`, formatPValue(trend.spread.pSlope, format), 'Regression of the absolute residuals on size']);
+    checks.push([ratio ? 'Ratio changes with size' : 'Difference changes with size', `Slope ${significant(trend.line.slope)}`, formatPValue(trend.line.pSlope, format)]);
+    checks.push(['Scatter changes with size', `Slope ${significant(trend.spread.slope)}`, formatPValue(trend.spread.pSlope, format)]);
   }
-  if (normality) checks.push([ratio ? 'Log ratios are normal' : 'Differences are normal', `W = ${formatFixed(normality.w, 3, format)}`, formatPValue(normality.p, format), 'Shapiro–Wilk test']);
-  if (checks.length) tables.push({ title: 'Checks of the assumptions', columns: ['', 'Result', 'P', 'Test'], rows: checks, note: 'A small P speaks against constant limits: use a percentage, a ratio, sloping limits or centiles instead.' });
+  if (normality) checks.push([ratio ? 'Log ratios are normal' : 'Differences are normal', `W = ${formatFixed(normality.w, 3, format)}`, formatPValue(normality.p, format)]);
+  if (checks.length) {
+    tables.push({
+      title: 'Checks of the assumptions', columns: ['', 'Result', 'P'], rows: checks,
+      note: `Slopes are from linear regression of the ${ratio ? 'log ratio, and of its absolute residuals, on the log of the size' : 'difference, and of its absolute residuals, on size'}; normality is by the Shapiro–Wilk test. A small P speaks against constant limits: use a percentage, a ratio, sloping limits or centiles instead.`
+    });
+  }
 
   // ----------------------------------------------------------- other measures
   const { icc, concordance, repeatability, asOneMethod } = result;

@@ -1,7 +1,9 @@
 import type { InspectorProps } from '@charts/inspector';
-import { plainText } from '@core/text/rich';
+import { seriesStyle, styleSeries } from '@core/chart/series';
 import { LEGEND_POSITIONS } from '@core/legend';
-import { AxisFields, ChoiceField, Hint, NumberField, Section, SelectField, SeriesList, SwitchField } from '@ui/index';
+import { seriesColor } from '@core/style';
+import { plainText } from '@core/text/rich';
+import { AxisFields, ChoiceField, ColorField, Hint, NumberField, Section, SelectField, SeriesList, SwitchField } from '@ui/index';
 import type { RocResult } from './compute';
 import { axisTitles } from './layout';
 import type { RocSpec } from './spec';
@@ -29,6 +31,7 @@ function PercentField({ label, value, onChange, help, min = 0, max = 100 }: {
 export function RocInspector({ spec, set, result, style }: InspectorProps<RocSpec, RocResult>) {
   const { curves, markers, groupNames, names } = result;
   const several = names.length > 1;
+  const only = several ? undefined : names[0];
   const whichCurve = (all: string) => [{ value: '', label: all }, ...names.map((name) => ({ value: name, label: plainText(name) }))];
   const known = (name: string) => (names.includes(name) ? name : '');
   const typed = [...new Set(curves.map((c) => c.data.marker))];
@@ -38,6 +41,7 @@ export function RocInspector({ spec, set, result, style }: InspectorProps<RocSpe
   return (
     <>
       <Section title="Data" targets={['roc.data']}>
+        {result.empty !== null && <Hint>The menus under the column names say which column holds the disease and which the test results.</Hint>}
         {result.classes.length >= 2 && (
           <SelectField label="Disease is" value={result.positive} onChange={(positive) => set({ positive })}
             options={result.classes.slice(0, 12).map((c) => ({ value: c.name, label: c.name, note: `${c.count} ${c.count === 1 ? 'patient' : 'patients'}` }))} />
@@ -65,10 +69,14 @@ export function RocInspector({ spec, set, result, style }: InspectorProps<RocSpe
         )}
       </Section>
 
-      <Section title="Curve and area" targets={['roc.area']}>
+      <Section title="Curve and area" targets={only === undefined ? ['roc.area'] : ['roc.area', 'series']}>
         <ChoiceField label="Curve" value={spec.curve} onChange={(curve) => set({ curve })} options={[{ value: 'empirical', label: 'Observed' }, { value: 'smooth', label: 'Smooth' }]}
           help={spec.curve === 'smooth' ? 'Fitted as if the test were normally distributed, on some scale, in both groups (binormal).' : undefined} />
         {spec.curve === 'smooth' && <SwitchField label="Observed steps behind it" checked={spec.showSteps} onChange={(showSteps) => set({ showSteps })} />}
+        {only !== undefined && (
+          <ColorField label="Colour" value={seriesStyle(spec.groups, only).color} automatic={seriesColor(style, 0)}
+            onChange={(color) => set({ groups: styleSeries(spec.groups, only, { color }) })} />
+        )}
         <ChoiceField label="Area" value={spec.area} onChange={(area) => set({ area })} options={[{ value: 'full', label: 'Whole' }, { value: 'partial', label: 'Part of it' }]}
           help={spec.area === 'partial' ? 'For a test that is only useful where false positives, or missed patients, are few.' : undefined} />
         {spec.area === 'partial' && (
