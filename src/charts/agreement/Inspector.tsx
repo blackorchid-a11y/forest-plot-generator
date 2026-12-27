@@ -67,7 +67,7 @@ export function AgreementInspector({ spec, set, result, style, dataset, mapping 
         )}
         <ChoiceField label="Cover" value={spec.coverage} options={LEVELS} onChange={(coverage) => set({ coverage })} help="Share of the differences that the limits hold." />
         <SwitchField label="Confidence intervals" checked={spec.bands} onChange={(bands) => set({ bands })} />
-        {(spec.bands || spec.labelInterval) && <ChoiceField label="Confidence" value={spec.level} options={LEVELS} onChange={(level) => set({ level })} />}
+        {(spec.bands || spec.labelInterval) && <ChoiceField label="Confidence level" value={spec.level} options={LEVELS} onChange={(level) => set({ level })} />}
         {result.method === 'constant' && result.repeats === null && (
           <ChoiceField label="Method" value={spec.interval} onChange={(interval) => set({ interval })}
             options={[{ value: 'exact', label: 'Exact' }, { value: 'approximate', label: 'Approximate' }]}
@@ -107,7 +107,7 @@ export function AgreementInspector({ spec, set, result, style, dataset, mapping 
       </Section>
 
       <Section title="Axes" targets={['axis']}>
-        <SwitchField label="Box around the plot" checked={spec.box} onChange={(box) => set({ box })} />
+        <SwitchField label="Box around the graph" checked={spec.box} onChange={(box) => set({ box })} />
         <h4>Horizontal</h4>
         <AxisFields value={spec.x} onChange={(x) => set({ x })} automaticTitle={plainText(titles.x)} />
         <h4>Vertical</h4>

@@ -62,7 +62,7 @@ export function ForestInspector({ spec, set, result, style }: InspectorProps<For
             <TextField label="Group 2" value={spec.arm2} onChange={(arm2) => set({ arm2 })} />
           </>
         )}
-        <ChoiceField label="Interval" value={spec.level} onChange={(level) => set({ level })}
+        <ChoiceField label="Confidence level" value={spec.level} onChange={(level) => set({ level })}
           help={spec.input === 'estimates' ? 'The level of the intervals you typed.' : undefined}
           options={[{ value: 0.9, label: '90%' }, { value: 0.95, label: '95%' }, { value: 0.99, label: '99%' }]} />
         <NumberField label="Decimals" auto="As typed" min={0} max={5} value={spec.decimals} onChange={(decimals) => set({ decimals })} />

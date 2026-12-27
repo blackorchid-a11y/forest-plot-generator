@@ -117,9 +117,9 @@ export function CategoriesInspector({ spec, set, result, style }: InspectorProps
         </Section>
       )}
 
-      <Section title="Axis and key" targets={['axis.value', 'legend']}>
+      <Section title="Axis and legend" targets={['axis.value', 'legend']}>
         <AxisFields value={spec.valueAxis} onChange={(valueAxis) => set({ valueAxis })} automaticTitle={valueTitle(result)} allowLog={false} fromZero />
-        {(alongGroups ? result.categories : result.groups).length > 1 && <SelectField label="Key" value={spec.legend} options={LEGEND_POSITIONS} onChange={(legend) => set({ legend })} />}
+        {(alongGroups ? result.categories : result.groups).length > 1 && <SelectField label="Legend" value={spec.legend} options={LEGEND_POSITIONS} onChange={(legend) => set({ legend })} />}
         <SwitchField label="Box around the graph" checked={spec.boxed} onChange={(boxed) => set({ boxed })} />
       </Section>
     </>
@@ -127,7 +127,7 @@ export function CategoriesInspector({ spec, set, result, style }: InspectorProps
 }
 
 const Confidence = ({ spec, set }: Pick<Props, 'spec' | 'set'>) => (
-  <ChoiceField label="Confidence" value={spec.level} onChange={(level) => set({ level })} options={[{ value: 0.9, label: '90%' }, { value: 0.95, label: '95%' }, { value: 0.99, label: '99%' }]} />
+  <ChoiceField label="Confidence level" value={spec.level} onChange={(level) => set({ level })} options={[{ value: 0.9, label: '90%' }, { value: 0.95, label: '95%' }, { value: 0.99, label: '99%' }]} />
 );
 
 const TEST_NOTES: Partial<Record<CategoriesSpec['test'], string>> = {

@@ -130,7 +130,7 @@ export function groupsLayout(result: GroupsResult, spec: GroupsSpec, ctx: Layout
     return out;
   }
   const { frame } = drawing;
-  if (frame.categorySize < 5) warnings.push('The names are too small to read. Make the figure larger, lay the graph on its side, or show fewer groups.');
+  if (frame.categorySize < 5) warnings.push('The names are too small to read. Make the figure larger, turn the graph sideways, or show fewer groups.');
   else if (frame.namesCut) warnings.push('Some names are shortened, because there is no room for them in full.');
   if (frame.legendMoved) warnings.push(LEGEND_MOVED);
   const pen = penFor(frame);

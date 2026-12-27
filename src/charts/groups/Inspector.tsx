@@ -151,7 +151,7 @@ export function GroupsInspector({ spec, set, result, style, mapping }: Props) {
 
       <Section title="Look" targets={['series', 'sub']}>
         <ChoiceField label="Direction" value={spec.orientation} onChange={(orientation) => set({ orientation })}
-          options={[{ value: 'vertical', label: 'Upright' }, { value: 'horizontal', label: 'Lying' }]} help={spec.orientation === 'vertical' ? 'A lying graph leaves room for long names.' : undefined} />
+          options={[{ value: 'vertical', label: 'Upright' }, { value: 'horizontal', label: 'Sideways' }]} help={spec.orientation === 'vertical' ? 'A sideways graph leaves room for long names.' : undefined} />
         {!clustered && (
           <ChoiceField label="Colour" value={spec.colorBy} onChange={(colorBy) => set({ colorBy })}
             options={[{ value: 'group', label: 'Each group' }, { value: 'one', label: 'All the same' }]} />
@@ -236,7 +236,7 @@ function Tests({ spec, set, result, style }: Part & Pick<Props, 'style'>) {
           <SwitchField label="Name the test under the graph" checked={spec.showTest} onChange={(showTest) => set({ showTest })} />
         </>
       )}
-      <ChoiceField label="Confidence" value={spec.level} options={LEVELS} onChange={(level) => set({ level })} />
+      <ChoiceField label="Confidence level" value={spec.level} options={LEVELS} onChange={(level) => set({ level })} />
       <NumberField label="Decimals in results" auto="Automatic" min={0} max={6} value={spec.decimals} onChange={(decimals) => set({ decimals })} />
     </Section>
   );

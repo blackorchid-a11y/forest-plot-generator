@@ -57,7 +57,7 @@ export function FunnelInspector({ spec, set, result, style }: InspectorProps<Fun
             <TextField label="Group 2" value={spec.arm2} onChange={(arm2) => set({ arm2 })} />
           </>
         )}
-        <ChoiceField label="Interval" value={spec.level} onChange={(level) => set({ level })}
+        <ChoiceField label="Confidence level" value={spec.level} onChange={(level) => set({ level })}
           help={spec.input === 'estimates' ? 'The level of the intervals you typed, and of the limits in the graph.' : undefined}
           options={[{ value: 0.9, label: '90%' }, { value: 0.95, label: '95%' }, { value: 0.99, label: '99%' }]} />
       </Section>
@@ -121,10 +121,10 @@ export function FunnelInspector({ spec, set, result, style }: InspectorProps<Fun
           <Hint>Hidden groups are left out of the pooled estimate and the tests as well.</Hint>
         </Section>
       )}
-      <Section title="Markers and key" targets={['row', 'legend']}>
+      <Section title="Markers and legend" targets={['row', 'legend']}>
         {!grouped && <ColorField label="Colour" value={spec.color} automatic={seriesColor(style, 0)} onChange={(color) => set({ color })} />}
         <SliderField label="Marker size" min={0.4} max={2.5} step={0.05} value={spec.markerScale} format={(v) => `${v.toFixed(2)}×`} onChange={(markerScale) => set({ markerScale })} />
-        {(grouped || result.fill?.k0 || (canLimit && spec.contours)) && <SelectField label="Key" value={spec.legend} options={LEGEND_POSITIONS} onChange={(legend) => set({ legend })} />}
+        {(grouped || result.fill?.k0 || (canLimit && spec.contours)) && <SelectField label="Legend" value={spec.legend} options={LEGEND_POSITIONS} onChange={(legend) => set({ legend })} />}
       </Section>
     </>
   );

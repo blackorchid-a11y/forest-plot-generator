@@ -206,7 +206,7 @@ function Tests({ spec, set, result, style }: Pick<Props, 'spec' | 'set' | 'resul
         ]} />
       )}
       {followed && (
-        <SelectField label="Area under curve" value={spec.auc} onChange={(auc) => set({ auc })} options={[
+        <SelectField label="Area under the curve" value={spec.auc} onChange={(auc) => set({ auc })} options={[
           { value: 'none', label: 'Not calculated' }, { value: 'total', label: 'Whole area' }, { value: 'incremental', label: `Area above ${lower(from)}` }
         ]} help={spec.auc === 'none' ? undefined : 'One number for each subject; see the Results tab.'} />
       )}
@@ -220,7 +220,7 @@ function Tests({ spec, set, result, style }: Pick<Props, 'spec' | 'set' | 'resul
         </>
       )}
       {used && <SwitchField label="Name the tests under the graph" checked={spec.showTest} onChange={(showTest) => set({ showTest })} />}
-      <ChoiceField label="Confidence" value={spec.level} options={LEVELS} onChange={(level) => set({ level })} />
+      <ChoiceField label="Confidence level" value={spec.level} options={LEVELS} onChange={(level) => set({ level })} />
       <NumberField label="Decimals in results" auto="Automatic" min={0} max={6} value={spec.decimals} onChange={(decimals) => set({ decimals })} />
     </Section>
   );

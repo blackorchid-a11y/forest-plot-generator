@@ -96,7 +96,7 @@ export function RocInspector({ spec, set, result, style }: InspectorProps<RocSpe
               help="McClish’s correction: 0.5 is then no better than chance and 1 is perfect." />
           </>
         )}
-        <ChoiceField label="Confidence" value={spec.level} options={LEVELS} onChange={(level) => set({ level })} />
+        <ChoiceField label="Confidence level" value={spec.level} options={LEVELS} onChange={(level) => set({ level })} />
         {spec.curve === 'empirical' && spec.area === 'full' ? (
           <SelectField label="Interval" value={spec.interval} onChange={(interval) => set({ interval })} options={[
             { value: 'delong', label: 'DeLong', note: 'The usual choice.' },
@@ -154,7 +154,7 @@ export function RocInspector({ spec, set, result, style }: InspectorProps<RocSpe
         </Section>
       )}
 
-      <Section title="Shown in the figure" targets={['roc.band', 'roc.diagonal', 'legend']}>
+      <Section title="Shown in the graph" targets={['roc.band', 'roc.diagonal', 'legend']}>
         <SwitchField label="Confidence band" checked={spec.band} onChange={(band) => set({ band })} help={spec.band ? 'For the sensitivity at each specificity, from bootstrap samples.' : undefined} />
         {spec.band && several && <SelectField label="Around" value={known(spec.bandFor)} options={whichCurve('Every curve')} onChange={(bandFor) => set({ bandFor })} />}
         <SwitchField label="Diagonal of a useless test" checked={spec.diagonal} onChange={(diagonal) => set({ diagonal })} />
@@ -172,7 +172,7 @@ export function RocInspector({ spec, set, result, style }: InspectorProps<RocSpe
           options={[{ value: 'falsePositive', label: '1 − specificity' }, { value: 'specificity', label: 'Specificity' }]} />
         <ChoiceField label="Numbers" value={spec.percent ? 'percent' : 'fraction'} onChange={(v) => { if ((v === 'percent') !== spec.percent) set({ percent: !spec.percent, x: rescaled(spec.x, !spec.percent), y: rescaled(spec.y, !spec.percent) }); }}
           options={[{ value: 'fraction', label: '0 to 1' }, { value: 'percent', label: '0 to 100%' }]} />
-        <SwitchField label="Box around the plot" checked={spec.box} onChange={(box) => set({ box })} />
+        <SwitchField label="Box around the graph" checked={spec.box} onChange={(box) => set({ box })} />
         <h4>Horizontal</h4>
         <AxisFields value={spec.x} onChange={(x) => set({ x })} automaticTitle={titles.x} allowLog={false} />
         <h4>Vertical</h4>

@@ -161,7 +161,7 @@ function AnalysisSection({ spec, set, result, mapping }: Props) {
   const chosen = names.some((n) => n.value === `=${spec.reference}`) ? `=${spec.reference}` : 'auto';
   return (
     <Section title="Analysis" targets={['survival.analysis']}>
-      <ChoiceField label="Interval" value={spec.level} onChange={(level) => set({ level })} options={[{ value: 0.9, label: '90%' }, { value: 0.95, label: '95%' }, { value: 0.99, label: '99%' }]} />
+      <ChoiceField label="Confidence level" value={spec.level} onChange={(level) => set({ level })} options={[{ value: 0.9, label: '90%' }, { value: 0.95, label: '95%' }, { value: 0.99, label: '99%' }]} />
       <SelectField label="Interval type" value={spec.intervalType} onChange={(intervalType) => set({ intervalType })} options={[
         { value: 'loglog', label: 'Log–log', note: 'As in Stata and SAS. Best with few patients.' }, { value: 'log', label: 'Log', note: 'As R does it.' }, { value: 'plain', label: 'Plain', note: 'Symmetric.' }
       ]} />
@@ -206,7 +206,7 @@ function ResultsSection({ spec, set, result }: Props) {
   const competing = spec.kind === 'competing';
   const several = result.groups.length > 1;
   return (
-    <Section title="Results in the graph" targets={['survival.numbers', 'notes']}>
+    <Section title="Text in the graph" targets={['survival.numbers', 'notes']}>
       {several && (
         <>
           <SwitchField label="P value" checked={spec.showTest} onChange={(showTest) => set({ showTest })} />

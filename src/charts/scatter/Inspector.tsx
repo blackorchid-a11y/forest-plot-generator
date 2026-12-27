@@ -57,7 +57,7 @@ export function ScatterInspector({ spec, set, result, style }: InspectorProps<Sc
             options={[{ value: 'groups', label: 'Each group' }, { value: 'all', label: 'All together' }]} />
         )}
         {sized && polynomial && <SwitchField label="Weight the line by size" checked={spec.weighted} onChange={(weighted) => set({ weighted })} />}
-        <ChoiceField label="Interval" value={spec.level} onChange={(level) => set({ level })} options={[{ value: 0.9, label: '90%' }, { value: 0.95, label: '95%' }, { value: 0.99, label: '99%' }]} />
+        <ChoiceField label="Confidence level" value={spec.level} onChange={(level) => set({ level })} options={[{ value: 0.9, label: '90%' }, { value: 0.95, label: '95%' }, { value: 0.99, label: '99%' }]} />
         {(result.logX || result.logY) && (fit !== 'none' || spec.correlation === 'pearson') && <Hint>On a logarithmic axis the correlation and the line are worked out on the logarithms.</Hint>}
       </Section>
 
@@ -101,14 +101,14 @@ export function ScatterInspector({ spec, set, result, style }: InspectorProps<Sc
           {!sized && <SwitchField label="Different marker shapes" checked={spec.shapes} onChange={(shapes) => set({ shapes })} />}
         </Section>
       )}
-      <Section title="Points and key" targets={['row', 'points', 'legend']}>
+      <Section title="Points and legend" targets={['row', 'points', 'legend']}>
         {!grouped && <ColorField label="Colour" value={spec.color} automatic={seriesColor(style, 0)} onChange={(color) => set({ color })} />}
         <SliderField label={sized ? 'Circle size' : 'Marker size'} min={0.3} max={3} step={0.05} value={spec.markerScale} format={(v) => `${v.toFixed(2)}×`} onChange={(markerScale) => set({ markerScale })} />
         <NumberField label="Opacity" auto="Automatic" min={0.05} max={1} step={0.05} value={spec.opacity} onChange={(opacity) => set({ opacity })} help={spec.opacity === null ? 'Many points are drawn smaller and more transparent.' : undefined} />
         <SwitchField label="Marks along the axes" checked={spec.rug} onChange={(rug) => set({ rug })} help="A short line for every point, to show how the values are spread." />
         <SwitchField label="Box around the graph" checked={spec.boxed} onChange={(boxed) => set({ boxed })} />
-        {(grouped || spec.identity || sized) && <SelectField label="Key" value={spec.legend} options={LEGEND_POSITIONS} onChange={(legend) => set({ legend })} />}
-        {sized && spec.legend !== 'none' && <SwitchField label="Key for the circle sizes" checked={spec.sizeKey} onChange={(sizeKey) => set({ sizeKey })} />}
+        {(grouped || spec.identity || sized) && <SelectField label="Legend" value={spec.legend} options={LEGEND_POSITIONS} onChange={(legend) => set({ legend })} />}
+        {sized && spec.legend !== 'none' && <SwitchField label="Legend for the circle sizes" checked={spec.sizeKey} onChange={(sizeKey) => set({ sizeKey })} />}
       </Section>
     </>
   );
