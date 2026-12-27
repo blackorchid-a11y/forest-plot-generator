@@ -162,7 +162,6 @@ export function agreementCompute(table: TableView, spec: AgreementSpec): Agreeme
   const single = repeats === null ? pairs.map((m) => scale.difference(m.a, m.b)) : repeats === 'varying' ? sets.map((s) => mean(differencesOf(s)))
     : result.points.map((p) => scale.difference(p.a, p.b));
   const sizes = repeats === 'varying' ? sets.map((s) => mean(s.map((m) => scale.position(m.a!, m.b!)))) : result.points.map((p) => scale.position(p.a, p.b));
-  result.normality = shapiroWilk(single);
   result.test = pairedT(single);
   const [from, to] = [sizes.reduce((a, b) => Math.min(a, b)), sizes.reduce((a, b) => Math.max(a, b))];
   const places = Array.from({ length: STEPS + 1 }, (_, i) => from + ((to - from) * i) / STEPS);
@@ -179,6 +178,7 @@ export function agreementCompute(table: TableView, spec: AgreementSpec): Agreeme
     result.method = 'constant';
     note('Sloping limits need more than three pairs of different size, so constant limits are shown.');
   }
+  result.normality = shapiroWilk(result.method === 'regression' ? standardised(result.trend!, sizes, single) : single);
   const analysed = repeats === 'varying' ? varyingLimits(sets.map(differencesOf), options)
     : repeats === 'constant' ? constantLimits(sets.map((s) => scale.analysed(values(s, 'a'))), sets.map((s) => scale.analysed(values(s, 'b'))), options) : null;
   if (analysed && 'between' in analysed) result.components = { within: analysed.within, between: analysed.between };
@@ -219,6 +219,12 @@ const groupBy = (list: readonly Measured[]): Map<string, Measured[]> => {
 };
 const values = (list: readonly Measured[], key: 'a' | 'b'): number[] => list.map((m) => m[key]).filter((v) => v !== null);
 const both = (list: readonly Measured[]): boolean => list.some((m) => m.a !== null) && list.some((m) => m.b !== null);
+
+/** Distances from sloping limits' own line, in units of the scatter expected there. */
+const standardised = ({ line, spread, varying }: RegressionLimits, sizes: readonly number[], d: readonly number[]): number[] => sizes.flatMap((x, i) => {
+  const scatter = varying ? spread.intercept + spread.slope * x : 1;
+  return scatter > 0 ? [(d[i]! - line.intercept - line.slope * x) / scatter] : [];
+});
 
 type Lines = Pick<Limits, 'bias' | 'lower' | 'upper'>;
 const onFigure = ({ bias, lower, upper }: Lines, scale: Scaling): Lines => {

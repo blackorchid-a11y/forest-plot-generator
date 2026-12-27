@@ -50,7 +50,8 @@ slope <- function(d, a, at, coverage = 0.95, level = 0.95) {
   list(intercept = num(coef(f)[1]), slope = num(coef(f)[2]), slopeCi = num(confint(f, level = level)[2, ]), p = s$coefficients[2, 4], sigma = s$sigma, at = at,
     line = num(ci[, 1]), lineLow = num(ci[, 2]), lineHigh = num(ci[, 3]), upper = num(ci[, 1]) + z * s$sigma, lower = num(ci[, 1]) - z * s$sigma,
     upperLow = num(ci[, 1]) + k[, 1] * s$sigma, upperHigh = num(ci[, 1]) + k[, 2] * s$sigma,
-    spreadIntercept = num(coef(g)[1]), spreadSlope = num(coef(g)[2]), spreadP = gs$coefficients[2, 4], varyingUpper = num(ci[, 1]) + num(spread), varyingLower = num(ci[, 1]) - num(spread))
+    spreadIntercept = num(coef(g)[1]), spreadSlope = num(coef(g)[2]), spreadP = gs$coefficients[2, 4], varyingUpper = num(ci[, 1]) + num(spread), varyingLower = num(ci[, 1]) - num(spread),
+    shapiro = num(shapiro.test(resid(f))$p.value), shapiroScaled = num(shapiro.test(resid(f) / fitted(g))$p.value))
 }
 reliability <- function(x, y, level = 0.95) {
   icc <- ICC(cbind(x, y), conf.level = level)$results

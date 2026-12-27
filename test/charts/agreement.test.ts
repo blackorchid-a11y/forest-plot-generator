@@ -91,6 +91,10 @@ describe('what is worked out', () => {
     expect(sloping.curve!.length).toBeGreaterThan(20);
     expect(sloping.trend!.varying).toBe(true);
     expect(sloping.limits).toBeNull();
+    // With sloping limits it is the residuals that have to be normal, on the scale of their own scatter.
+    expect(sloping.normality!.p).toBeCloseTo(trend.slope.shapiroScaled, 6);
+    const even = agreementCompute(tableOf(XY, zip(trend.x, trend.y)), spec({ limits: 'regression', spread: 'constant' }));
+    expect(even.normality!.p).toBeCloseTo(trend.slope.shapiro, 6);
     expect(messages(sloping)).toBe('');
     const rng = random(12);
     const skewed = Array.from({ length: 60 }, (_, i) => [50 + i, 50 + i + Math.log(rng.next())]);

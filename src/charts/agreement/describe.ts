@@ -65,11 +65,13 @@ export function agreementDescribe(result: AgreementResult, spec: AgreementSpec, 
     checks.push([ratio ? 'Ratio changes with size' : 'Difference changes with size', `Slope ${significant(trend.line.slope)}`, formatPValue(trend.line.pSlope, format)]);
     checks.push(['Scatter changes with size', `Slope ${significant(trend.spread.slope)}`, formatPValue(trend.spread.pSlope, format)]);
   }
-  if (normality) checks.push([ratio ? 'Log ratios are normal' : 'Differences are normal', `W = ${formatFixed(normality.w, 3, format)}`, formatPValue(normality.p, format)]);
+  if (normality) checks.push([result.method === 'regression' ? 'Residuals are normal' : ratio ? 'Log ratios are normal' : 'Differences are normal', `W = ${formatFixed(normality.w, 3, format)}`, formatPValue(normality.p, format)]);
   if (checks.length) {
+    const instead = result.repeats ? 'consider a percentage or a ratio' : result.method === 'regression' ? 'consider a ratio or centiles' : 'use a percentage, a ratio, sloping limits or centiles instead';
     tables.push({
       title: 'Checks of the assumptions', columns: ['', 'Result', 'P'], rows: checks,
-      note: `Slopes are from linear regression of the ${ratio ? 'log ratio, and of its absolute residuals, on the log of the size' : 'difference, and of its absolute residuals, on size'}; normality is by the Shapiro–Wilk test. A small P speaks against constant limits: use a percentage, a ratio, sloping limits or centiles instead.`
+      note: `Slopes are from linear regression of the ${ratio ? 'log ratio, and of its absolute residuals, on the log of the size' : 'difference, and of its absolute residuals, on size'}; normality is by the Shapiro–Wilk test${
+        result.repeats ? '. All use one mean per subject' : ''}. ${result.method === 'regression' ? 'If P is small for the residuals,' : 'A small P speaks against constant limits:'} ${instead}.`
     });
   }
 
@@ -144,7 +146,7 @@ function methodsText(result: AgreementResult, spec: AgreementSpec, format: Numbe
       spec.interval === 'exact' ? ' (Carkeet, from the noncentral t distribution)' : ' (Bland and Altman 1999)'}.`);
   }
   if (result.test) out.push(`The mean difference was tested with a paired t test${result.repeats ? ' on the subjects’ means' : ''}${spec.difference === 'ratio' ? ' of the logarithms' : ''}.`);
-  if (result.normality) out.push(`Normality of the ${spec.difference === 'ratio' ? 'log ratios' : 'differences'} was checked with the Shapiro–Wilk test, and a change with the size of the measurement by linear regression.`);
+  if (result.normality) out.push(`Normality of the ${result.repeats ? 'subjects’ mean ' : ''}${result.method === 'regression' ? 'residuals' : spec.difference === 'ratio' ? 'log ratios' : 'differences'} was checked with the Shapiro–Wilk test, and a change with the size of the measurement by linear regression.`);
   if (result.icc) out.push('Intraclass correlations are for a single measurement, from a two-way model: ICC(2,1) for absolute agreement and ICC(3,1) for consistency. Lin’s concordance correlation has a z-transformed interval.');
   if (result.repeatability) out.push(`Repeatability coefficients are ${z} × √2 times the standard deviation within subjects.`);
   if (result.missing) out.push(`${formatCount(result.missing)} ${result.missing === 1 ? 'row' : 'rows'} with only one of the two measurements ${result.missing === 1 ? 'was' : 'were'} left out.`);
