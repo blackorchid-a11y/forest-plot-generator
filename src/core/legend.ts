@@ -19,6 +19,8 @@ export const LEGEND_POSITIONS: { value: LegendPosition; label: string }[] = [
   { value: 'none', label: 'Hidden' }
 ];
 
+export const LEGEND_MOVED = 'There is no room for the legend in the place you chose, so it stands above the graph.';
+
 /** The setting for where the legend goes. */
 export const legendField = (fallback: LegendPosition): Field<LegendPosition> => oneOf(LEGEND_POSITIONS.map((p) => p.value), fallback);
 

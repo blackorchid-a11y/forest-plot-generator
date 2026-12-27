@@ -1,4 +1,5 @@
 import type { ChartModule } from '@core/chart/contract';
+import { adoptStudies } from '@core/meta/adopt';
 import { type ForestResult, forestCompute } from './compute';
 import { forestDescribe } from './describe';
 import { forestLayout } from './layout';
@@ -21,7 +22,8 @@ export const forest: ChartModule<ForestSpec, ForestResult> = {
       ? spec.columns.map((c) => (c === known ? { ...c, title: value } : c))
       : [...spec.columns, { key, side: isLeft(key) ? 'left' as const : 'right' as const, title: value, show: true }];
     return { ...spec, columns };
-  }
+  },
+  adopt: (from) => adoptStudies(from) as Partial<ForestSpec>
 };
 
 const isLeft = (key: string): boolean => !['estimate', 'p', 'weight', 'interaction'].includes(key);

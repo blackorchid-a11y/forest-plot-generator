@@ -94,6 +94,8 @@ export interface Frame {
   back: SceneNode[];
   /** Axes, titles, legend and notes, to draw after the data. */
   front: SceneNode[];
+  /** The legend was too large for its place and stands above the graph. */
+  legendMoved: boolean;
   /** Where a legend inside the plotting area is, so that other text can avoid it. */
   legendBox: Rect | null;
   insets: Insets;
@@ -139,21 +141,24 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
   let xDomain: Domain | null = null;
   let xLayout!: XAxisLayout | CategoryLayout;
   let yLayout!: YAxisLayout | RowsLayout;
-  let plot!: Rect;
+  let plot: Rect = null!;
   let nearTitle = false;
 
+  let titleRoom = 0;
   /** Without a fixed height, long names, titles and legends make the panel taller; they never squeeze the graph flat. */
   const freeHeight = (rows: { height: number; natural: boolean } | null): number => {
     if (spec.square) return top + Math.max(24, Math.min(width - left - right, spec.maxSide ?? 300)) + bottom;
     const { titleLines } = yLayout;
     if (rows && !rows.natural) return top + bottom + Math.max(rows.height, titleLines.length ? MIN_TITLE_LENGTH : 24);
-    const title = titleLines.length > 2 ? measureText(spec.y.title, { family: style.font, size: sizes.body }) * 0.55 : 0;
-    return Math.max(natural, top + bottom + Math.max(Math.min(width * 0.4, 60), Math.min(title, width * 1.2), rows?.height ?? 0));
+    // Room once made for a long title stays, or the next pass would take it back.
+    if (titleLines.length > 2) titleRoom = Math.max(titleRoom, measureText(spec.y.title, { family: style.font, size: sizes.body }) * 0.55);
+    return Math.max(natural, top + bottom + Math.max(Math.min(width * 0.4, 60), Math.min(titleRoom, width * 1.2), rows?.height ?? 0));
   };
 
-  // Axis sizes depend on the plot's size and the other way round. Three passes
-  // are enough for the numbers to stop moving.
-  for (let pass = 0; pass < 3; pass += 1) {
+  // Axis sizes depend on the plot's size and the other way round, so this is
+  // repeated until nothing moves, which seldom takes more than three passes.
+  for (let pass = 0; pass < 8; pass += 1) {
+    const before: Rect | null = plot;
     let plotWidth = Math.max(width - left - right, 24);
     let plotHeight = Math.max(height - top - bottom, 24);
     if (spec.square) {
@@ -168,7 +173,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
       yLayout = yAxisSize(yDomain, spec.y.title, plotHeight, ctx);
     } else {
       const { labels, sublabels, title, rowHeight } = spec.y;
-      const layout = rowsSize(labels, plotHeight / Math.max(1, labels.length), title, plotHeight, width * 0.34, ctx, sublabels);
+      const layout = rowsSize(labels, plotHeight / Math.max(1, labels.length), title, plotHeight, Math.max(20, Math.min(width * 0.34, (width - right) * 0.36)), ctx, sublabels);
       rows = { height: labels.length * Math.max(rowHeight ?? 0, layout.needed), natural: rowHeight === undefined };
       yLayout = layout;
     }
@@ -179,7 +184,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
       xLayout = xAxisSize(spec.x.title, plotWidth, ctx);
       const reach = xAxisOverhang(xDomain, plotWidth, ctx, spec.x.reversed);
       overhang = reach.left;
-      right = Math.max(leastRight + beside, min.right ?? 0, reach.right + 1);
+      right = Math.max(right, reach.right + 1);
     } else {
       const band = plotWidth / Math.max(1, spec.x.labels.length);
       const category = categorySize(spec.x.labels, band, spec.x.title, plotWidth, ctx, spec.x.sublabels, ctx.height === null ? Infinity : ctx.height * 0.36);
@@ -201,14 +206,15 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
     } else {
       plot = { x: left, y: top, width: plotWidth, height: plotHeight };
     }
+    if (before && Math.abs(before.x - plot.x) + Math.abs(before.width - plot.width) + Math.abs(before.height - plot.height) < 0.05) break;
   }
 
   // A height that was asked for grows only when it does not even hold the texts.
   height = Math.max(height, top + bottom + 24);
   if (inside && legend.width > plot.width - sizes.body) legend = layoutLegend(entries, plot.width - sizes.body, ctx, { column: true });
   // A legend that is too large for its place in or beside the graph goes above it.
-  const tooLarge = inside ? legend.height > plot.height * 0.9 : position === 'right' && (legend.height > height - plot.y || width - left - right < width * 0.3);
-  if (tooLarge) return layoutFrame({ ...spec, legend: { entries, position: 'top' } }, ctx);
+  const tooLarge = inside ? legend.height > plot.height * 0.9 || legend.width > plot.width - sizes.body * 0.5 : position === 'right' && (legend.height > height - plot.y || width - left - right < width * 0.3);
+  if (tooLarge) return { ...layoutFrame({ ...spec, legend: { entries, position: 'top' } }, ctx), legendMoved: true };
 
   const none: Domain = { type: 'linear', min: 0, max: 1, ticks: [] };
   const ends = (axis: FrameSpec['x'], from: number, to: number) => (axis.kind === 'number' && axis.reversed ? [to, from] as const : [from, to] as const);
@@ -284,7 +290,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
   const insets = { left: plot.x, right: width - plot.x - plot.width, top: plot.y, bottom: height - base };
   const names = 'size' in xLayout ? xLayout : 'size' in yLayout ? yLayout : null;
   return {
-    plot, x, y, centres, band, categorySize: names?.size ?? sizes.body, namesCut: names?.cut ?? false, back, front, legendBox, insets, width, height,
+    plot, x, y, centres, band, categorySize: names?.size ?? sizes.body, namesCut: names?.cut ?? false, back, front, legendBox, legendMoved: false, insets, width, height,
     finish: (data, unclipped = []) => ({
       width,
       height,
