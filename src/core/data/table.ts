@@ -122,11 +122,15 @@ export function matchColumns(headers: readonly string[], body: TextTable, roles:
   });
   for (const role of missing) {
     const wantsNumber = role.kind === 'number' || role.kind === 'event';
-    const found = out.findIndex((r, i) => r === null && numeric[i] === wantsNumber && (!matched || role.required));
-    if (found >= 0) {
-      out[found] = role.key;
-      guessed = true;
-    }
+    // A part that several columns can play, such as "one column per group", takes all that fit.
+    let found: number;
+    do {
+      found = out.findIndex((r, i) => r === null && numeric[i] === wantsNumber && (!matched || role.required));
+      if (found >= 0) {
+        out[found] = role.key;
+        guessed = true;
+      }
+    } while (role.multiple && found >= 0);
   }
   return { roles: out, guessed };
 }

@@ -1,5 +1,6 @@
 import {
-  categorySize, type CategoryLayout, drawCategoryAxis, drawXAxis, drawYAxis, xAxisSize, type XAxisLayout, yAxisSize
+  categorySize, type CategoryLayout, drawCategoryAxis, drawRowsAxis, drawXAxis, drawYAxis, type RowsLayout, rowsSize, xAxisOverhang, xAxisSize,
+  type XAxisLayout, yAxisSize, type YAxisLayout
 } from '../axis/draw';
 import { type Domain, type DomainRequest, makeScale, resolveDomain, type Scale } from '../axis/scale';
 import { layoutLegend, type LegendEntry, type LegendLayout, type LegendPosition } from '../legend';
@@ -29,6 +30,8 @@ export interface NumericAxis {
 export interface CategoricalAxis {
   kind: 'category';
   labels: string[];
+  /** Small second line under each label, such as "n = 24". */
+  sublabels?: string[];
   title: string;
   edit?: string;
   labelEdit?: (index: number) => string | undefined;
@@ -45,7 +48,8 @@ export interface BelowPlot {
 
 export interface FrameSpec {
   x: NumericAxis | CategoricalAxis;
-  y: NumericAxis;
+  /** Categories run from the top down. Only one of the two axes can have them. */
+  y: NumericAxis | CategoricalAxis;
   legend?: { entries: LegendEntry[]; position: LegendPosition };
   /** Drawn between the x axis and the notes, e.g. a risk table. */
   below?: BelowPlot;
@@ -65,11 +69,13 @@ export interface FrameSpec {
 
 export interface Frame {
   plot: Rect;
-  /** Null for a category axis; use `centres` and `band`. */
+  /** Not meaningful for a category axis; use `centres` and `band`. */
   x: Scale;
   y: Scale;
   centres: number[];
   band: number;
+  /** Text size of the names on a category axis, below the usual one when there are many. */
+  categorySize: number;
   /** Grid lines, to draw before the data. */
   back: SceneNode[];
   /** Axes, titles, legend and notes, to draw after the data. */
@@ -94,27 +100,28 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
   const position = spec.legend?.position ?? 'none';
   const entries = position === 'none' ? [] : spec.legend?.entries ?? [];
   const inside = position.startsWith('inside');
-  const legend: LegendLayout = layoutLegend(entries, position === 'right' ? width * 0.4 : width * (inside ? 0.6 : 0.96), ctx, {
+  let legend: LegendLayout = layoutLegend(entries, position === 'right' ? width * 0.4 : width * (inside ? 0.6 : 0.96), ctx, {
     column: position === 'right' || inside
   });
 
   const natural = Math.max(width * (spec.aspect ?? 0.72), 90) + (spec.below?.height ?? 0) + notesHeight;
-  const height = ctx.height ?? natural;
+  // Grows when a height that was asked for does not even hold the texts.
+  let height = ctx.height ?? natural;
 
   const min = ctx.minInsets ?? {};
   let top = Math.max(sizes.small * 0.6, spec.headroom ?? 0);
   if (position === 'top' && legend.height) top += legend.height + LEGEND_GAP;
   top = Math.max(top, min.top ?? 0);
-  let right = Math.max(sizes.small * 0.8, spec.marginRight ?? 0, spec.below?.right ?? 0);
-  if (position === 'right') right += legend.width + LEGEND_GAP * 2;
-  right = Math.max(right, min.right ?? 0);
+  const beside = position === 'right' ? legend.width + LEGEND_GAP * 2 : 0;
+  const leastRight = Math.max(sizes.small * 0.8, spec.marginRight ?? 0, spec.below?.right ?? 0);
+  let right = Math.max(leastRight + beside, min.right ?? 0);
 
   let left = Math.max(min.left ?? 0, spec.below?.left ?? 0, 20);
   let bottom = 30;
-  let yDomain!: Domain;
+  let yDomain: Domain | null = null;
   let xDomain: Domain | null = null;
   let xLayout!: XAxisLayout | CategoryLayout;
-  let yLayout!: ReturnType<typeof yAxisSize>;
+  let yLayout!: YAxisLayout | RowsLayout;
   let plot!: Rect;
 
   // Axis sizes depend on the plot's size and the other way round. Three passes
@@ -127,15 +134,22 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
       plotWidth = side;
       plotHeight = side;
     }
-    yDomain = resolveDomain({ ...spec.y.request, count: spec.y.count ?? Math.min(7, Math.max(2, Math.round(plotHeight / TICK_SPACING.y))) });
-    yLayout = yAxisSize(yDomain, spec.y.title, plotHeight, ctx);
+    if (spec.y.kind === 'number') {
+      yDomain = resolveDomain({ ...spec.y.request, count: spec.y.count ?? Math.min(7, Math.max(2, Math.round(plotHeight / TICK_SPACING.y))) });
+      yLayout = yAxisSize(yDomain, spec.y.title, plotHeight, ctx);
+    } else {
+      yLayout = rowsSize(spec.y.labels, plotHeight / Math.max(1, spec.y.labels.length), spec.y.title, plotHeight, width * 0.3, ctx, spec.y.sublabels);
+    }
     let overhang = 0;
     if (spec.x.kind === 'number') {
       xDomain = resolveDomain({ ...spec.x.request, count: spec.x.count ?? Math.min(9, Math.max(2, Math.round(plotWidth / TICK_SPACING.x))) });
       xLayout = xAxisSize(spec.x.title, plotWidth, ctx);
+      const reach = xAxisOverhang(xDomain, plotWidth, ctx);
+      overhang = reach.left;
+      right = Math.max(right, reach.right + 1);
     } else {
       const band = plotWidth / Math.max(1, spec.x.labels.length);
-      const category = categorySize(spec.x.labels, band, spec.x.title, plotWidth, ctx);
+      const category = categorySize(spec.x.labels, band, spec.x.title, plotWidth, ctx, spec.x.sublabels, ctx.height === null ? Infinity : ctx.height * 0.36);
       overhang = Math.max(0, category.overhang - band / 2);
       xLayout = category;
     }
@@ -153,16 +167,23 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
     }
   }
 
-  const y = makeScale(yDomain, plot.y + plot.height, plot.y);
-  const x = makeScale(xDomain ?? { type: 'linear', min: 0, max: 1, ticks: [] }, plot.x, plot.x + plot.width);
-  const count = spec.x.kind === 'category' ? spec.x.labels.length : 0;
-  const band = count ? plot.width / count : 0;
-  const centres = Array.from({ length: count }, (_, i) => plot.x + band * (i + 0.5));
+  height = Math.max(height, top + bottom + 24);
+  if (inside && legend.width > plot.width - sizes.body) legend = layoutLegend(entries, plot.width - sizes.body, ctx, { column: true });
+  // A legend that does not fit in the plot goes above it.
+  if (inside && legend.height > plot.height) return layoutFrame({ ...spec, legend: { entries, position: 'top' } }, ctx);
+
+  const none: Domain = { type: 'linear', min: 0, max: 1, ticks: [] };
+  const y = makeScale(yDomain ?? none, plot.y + plot.height, plot.y);
+  const x = makeScale(xDomain ?? none, plot.x, plot.x + plot.width);
+  const rows = spec.y.kind === 'category';
+  const count = spec.x.kind === 'category' ? spec.x.labels.length : spec.y.kind === 'category' ? spec.y.labels.length : 0;
+  const band = count ? (rows ? plot.height : plot.width) / count : 0;
+  const centres = Array.from({ length: count }, (_, i) => (rows ? plot.y : plot.x) + band * (i + 0.5));
   const base = plot.y + plot.height;
 
   const back: SceneNode[] = [];
   const gridLine = { stroke: '#DADDE1', strokeWidth: Math.max(0.35, style.axisWidth * 0.7) };
-  if (spec.y.grid) {
+  if (spec.y.kind === 'number' && spec.y.grid) {
     for (const t of y.ticks) back.push(line(plot.x, y.at(t), plot.x + plot.width, y.at(t), { ...gridLine, target: 'axis.y' }));
   }
   if (spec.x.kind === 'number' && spec.x.grid) {
@@ -182,9 +203,15 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
       edit: spec.x.edit, labelEdit: spec.x.labelEdit, target: spec.x.target ?? 'axis.x'
     }));
   }
-  front.push(...drawYAxis(y, plot.x, yLayout, ctx, {
-    edit: spec.y.edit, target: spec.y.target ?? 'axis.y', titleX: spec.square ? undefined : 0
-  }));
+  if (spec.y.kind === 'number') {
+    front.push(...drawYAxis(y, plot.x, yLayout as YAxisLayout, ctx, {
+      edit: spec.y.edit, target: spec.y.target ?? 'axis.y', titleX: spec.square ? undefined : 0
+    }));
+  } else {
+    front.push(...drawRowsAxis(centres, plot.y, base, plot.x, yLayout as RowsLayout, ctx, {
+      edit: spec.y.edit, labelEdit: spec.y.labelEdit, target: spec.y.target ?? 'axis.y'
+    }));
+  }
 
   let cursor = base + xLayout.height;
   if (spec.below) {
@@ -215,7 +242,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
 
   const insets = { left: plot.x, right: width - plot.x - plot.width, top: plot.y, bottom: height - base };
   return {
-    plot, x, y, centres, band, back, front, insets, width, height,
+    plot, x, y, centres, band, categorySize: 'size' in xLayout ? xLayout.size : 'size' in yLayout ? yLayout.size : sizes.body, back, front, insets, width, height,
     finish: (data, unclipped = []) => ({
       width,
       height,

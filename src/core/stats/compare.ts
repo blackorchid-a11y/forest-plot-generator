@@ -70,30 +70,33 @@ export function noncentralT(t: number, df: number, ncp: number): number {
 export interface EffectSize {
   /** Cohen's d: the difference in units of the SD. */
   d: number;
-  low: number;
-  high: number;
-  /** Hedges' g: d without its small-sample bias. */
+  /** Null when no interval was asked for. */
+  low: number | null;
+  high: number | null;
+  /** Hedges' g: d without its small-sample bias, which `unbias` takes away. */
   g: number;
+  unbias: number;
 }
 
 /** From a t statistic; `unit` turns t into d. The interval uses the noncentral t distribution. */
-function effectSize(t: number, df: number, unit: number, level: number): EffectSize {
+function effectSize(t: number, df: number, unit: number, level: number | null): EffectSize {
   const reach = Math.abs(t) + 10 + 4 * Math.abs(t) / Math.sqrt(df);
   const solve = (target: number) => findRoot((ncp) => noncentralT(t, df, ncp) - target, -reach, reach, 1e-9) * unit;
   // The correction as in metafor's exact form.
   const j = df > 1 ? Math.exp(logGamma(df / 2) - Math.log(Math.sqrt(df / 2)) - logGamma((df - 1) / 2)) : NaN;
-  return { d: t * unit, low: solve((1 + level) / 2), high: solve((1 - level) / 2), g: t * unit * j };
+  const limits = level === null ? { low: null, high: null } : { low: solve((1 + level) / 2), high: solve((1 - level) / 2) };
+  return { d: t * unit, ...limits, g: t * unit * j, unbias: j };
 }
 
-/** Difference of two independent groups in units of their pooled SD. */
-export function cohenD(a: Moments, b: Moments, level = 0.95): EffectSize | null {
-  const test = studentT(a, b, level);
+/** Difference of two independent groups in units of their pooled SD. The interval takes a moment, so it can be left out. */
+export function cohenD(a: Moments, b: Moments, level: number | null = 0.95): EffectSize | null {
+  const test = studentT(a, b);
   return test && effectSize(test.t, test.df, Math.sqrt(1 / a.n + 1 / b.n), level);
 }
 
 /** Mean change in units of the SD of the changes (d~z~). */
-export function pairedD(d: Moments, level = 0.95): EffectSize | null {
-  const test = pairedT(d, level);
+export function pairedD(d: Moments, level: number | null = 0.95): EffectSize | null {
+  const test = pairedT(d);
   return test && effectSize(test.t, test.df, 1 / Math.sqrt(d.n), level);
 }
 
