@@ -1,5 +1,5 @@
 import { CENTRES } from '@charts/shared/centre';
-import { SPREADS } from '@charts/shared/reading';
+import { SPREADS, SUBJECT_ALIASES } from '@charts/shared/reading';
 import { seriesField } from '@core/chart/series';
 import type { RoleDef } from '@core/data/dataset';
 import { LEGEND_POSITIONS } from '@core/legend';
@@ -91,7 +91,7 @@ const SUBGROUP: RoleDef = {
 };
 const ID: RoleDef = {
   key: 'id', label: 'Subject', kind: 'text',
-  aliases: ['id', 'subject', 'patient', 'subjectid', 'patientid', 'participant', 'participantid', 'studyid', 'animal', 'pair', 'mouse', 'paciente'],
+  aliases: SUBJECT_ALIASES,
   help: 'Who was measured. The same name in several groups makes the data paired.'
 };
 const number = (key: string, label: string, aliases: string[], rest: Partial<RoleDef> = {}): RoleDef =>

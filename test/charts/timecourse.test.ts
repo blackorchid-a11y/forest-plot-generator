@@ -3,8 +3,9 @@ import type { PointTest } from '@charts/timecourse/analysis';
 import { spread } from '@charts/shared/room';
 import { timecourse } from '@charts/timecourse';
 import { timeCompute, type TimeResult } from '@charts/timecourse/compute';
-import { type TimeSpec, timeSpec } from '@charts/timecourse/spec';
+import { timeRoles, type TimeSpec, timeSpec } from '@charts/timecourse/spec';
 import { axisPlace, parseTime, readTimes } from '@charts/timecourse/times';
+import { matchColumns } from '@core/data/table';
 import { DEFAULT_STYLE } from '@core/style';
 import reference from '../reference/timecourse.json';
 import { expectClose } from '../stats/close';
@@ -151,6 +152,13 @@ describe('time course: reading the table', () => {
       expectClose(r.analysis.between[0]!.p, a.analysis.between[0]!.p);
     }
     expect(b.course.times.map((t) => t.name)).toEqual(['value 2', 'value 3']);
+  });
+
+  it('never takes numbered patients for a time', () => {
+    const roles = timeRoles(spec({ input: 'wide' }));
+    for (const id of ['Pt', 'Patient no.', 'ID']) {
+      expect(matchColumns(['Arm', id, 'Baseline', 'Week 2'], [['A', '1', '10', '12'], ['B', '2', '9', '8']], roles).roles, id).toEqual(['group', 'id', 'value', 'value']);
+    }
   });
 
   it('treats a group or subject column that was left blank as absent', () => {

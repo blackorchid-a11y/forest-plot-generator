@@ -159,7 +159,7 @@ export function GroupsInspector({ spec, set, result, style, mapping }: Props) {
         {oneColor && <ColorField label="Colour of all" value={spec.color} automatic={seriesColor(style, 0)} onChange={(color) => set({ color })} />}
         <SelectField label="Fill" value={spec.fill} onChange={(fill) => set({ fill })}
           options={[{ value: 'auto', label: 'Automatic' }, { value: 'solid', label: 'Solid' }, { value: 'light', label: 'Light' }, { value: 'outline', label: 'Outline only' }]} />
-        <SliderField label="Width" min={0.4} max={1.4} step={0.05} value={spec.barWidth} format={(v) => `${v.toFixed(2)}×`} onChange={(barWidth) => set({ barWidth })} />
+        {(display !== 'lines' || clustered) && <SliderField label="Width" min={0.4} max={1.4} step={0.05} value={spec.barWidth} format={(v) => `${v.toFixed(2)}×`} onChange={(barWidth) => set({ barWidth })} />}
       </Section>
     </>
   );

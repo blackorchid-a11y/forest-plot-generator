@@ -12,6 +12,12 @@ import { DEFAULT_STYLE } from '@core/style';
 export const SPREADS = ['sd', 'sem', 'ci'] as const;
 export type Spread = (typeof SPREADS)[number];
 
+/** Headings of a column that names the subjects; without them, patient numbers could be taken for values. */
+export const SUBJECT_ALIASES = [
+  'id', 'subject', 'patient', 'subjectid', 'patientid', 'participant', 'participantid', 'studyid', 'animal', 'pair', 'mouse', 'pt', 'ptid', 'patientno', 'patientnumber',
+  'subjectno', 'subjectnumber', 'recordid', 'paciente', 'sujeto'
+];
+
 /** Groups that are shown, in the order wanted. */
 export const visible = (names: readonly string[], settings: SeriesSettings): string[] =>
   resolveSeries(names, settings, DEFAULT_STYLE).filter((s) => !s.hidden).map((s) => s.name);

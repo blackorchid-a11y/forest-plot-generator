@@ -127,6 +127,9 @@ export function TimeInspector({ spec, set, result, style, mapping }: Props) {
 
 function Periods({ spec, set, example, ink }: Pick<Props, 'spec' | 'set'> & { example: readonly string[]; ink: string }) {
   const change = (at: number, patch: Partial<TimeSpec['periods'][number]>) => set({ periods: spec.periods.map((p, i) => (i === at ? { ...p, ...patch } : p)) });
+  const last = spec.periods.at(-1);
+  // The first one covers the first interval, and each other one starts where the last one ended.
+  const next = last ? { from: last.to, to: example.at(-1) ?? '', label: 'Follow-up', color: null } : { from: example[0] ?? '', to: example[1] ?? '', label: 'Treatment', color: null };
   return (
     <>
       {spec.periods.map((p, i) => (
@@ -139,7 +142,7 @@ function Periods({ spec, set, example, ink }: Pick<Props, 'spec' | 'set'> & { ex
         </div>
       ))}
       {spec.periods.length < 6 && (
-        <Button onClick={() => set({ periods: [...spec.periods, { from: example[0] ?? '', to: example[1] ?? '', label: 'Treatment', color: null }] })}><Plus size={13} /> Shade a period</Button>
+        <Button onClick={() => set({ periods: [...spec.periods, next] })}><Plus size={13} /> Shade a period</Button>
       )}
       {spec.periods.length > 0 && <Hint>Write times as in the table{example.length ? `, such as “${example.at(-1)}”` : ''}. The same time twice draws a line.</Hint>}
     </>
