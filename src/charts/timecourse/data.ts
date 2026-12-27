@@ -1,4 +1,4 @@
-import { Reader, visible } from '@charts/shared/reading';
+import { isFilled, Reader, visible } from '@charts/shared/reading';
 import type { Issue } from '@core/chart/contract';
 import { distinct } from '@core/chart/series';
 import type { TableView } from '@core/data/dataset';
@@ -37,7 +37,7 @@ export const ONE_GROUP = '';
 
 export function readCourse(table: TableView, spec: TimeSpec, issues: Issue[]): TimeData {
   const reader = new Reader(issues, spec.y.scale === 'log');
-  const grouped = table.has('group');
+  const grouped = isFilled(table, 'group');
   const wide = spec.input === 'wide';
   const summary = spec.input === 'summary';
   const entries: { group: string; time: string; id: string; value: number; typed: Moments | null }[] = [];
@@ -88,11 +88,11 @@ export function readCourse(table: TableView, spec: TimeSpec, issues: Issue[]): T
   const allGroups = distinct(groupNames);
   const groups = visible(allGroups, spec.groups);
   // Times that were only typed as headings of empty columns are not shown.
-  const used = new Set(entries.map((e) => e.time));
-  const course = readTimes(distinct(timeNames).filter((t) => used.has(t)));
+  const measured = new Set(entries.map((e) => e.time));
+  const course = readTimes(distinct(timeNames).filter((t) => measured.has(t)));
   const place = new Map(course.times.map((t, i) => [t.name, i]));
   const at = new Map(groups.map((g, i) => [g, i]));
-  const followed = wide || (!summary && table.has('id'));
+  const followed = wide || (!summary && isFilled(table, 'id'));
   const data: TimeData = {
     allGroups, groups, course, subjects: [], typed: summary ? groups.map(() => course.times.map(() => null)) : null, followed, crossover: false,
     decimals: reader.decimals

@@ -5,6 +5,7 @@ import type { LegendEntry } from '@core/legend';
 import { text } from '@core/scene/build';
 import type { SceneNode } from '@core/scene/types';
 import { lineMetrics, measureText } from '@core/text/measure';
+import { readable } from './beside';
 import type { TimeResult } from './compute';
 import type { TimeSpec } from './spec';
 import { type MarkRow, markRows, markText } from './wording';
@@ -31,6 +32,10 @@ export interface SignPlan {
   placed: { sign: Sign; x: number; height: number }[];
   turned: boolean;
 }
+
+/** Half the width of a placed sign, and how tall it stands. */
+export const signSize = ({ sign }: SignPlan['placed'][number], turned: boolean): { half: number; tall: number } =>
+  (turned ? { half: sign.height / 2, tall: sign.width } : { half: sign.width / 2, tall: sign.height });
 
 export interface Signs {
   count: number;
@@ -109,7 +114,7 @@ export function makeSigns(result: TimeResult, spec: TimeSpec, ctx: LayoutContext
     draw(plan, frame, colors) {
       const base = frame.plot.y + frame.plot.height;
       return plan.placed.map(({ sign, x, height }) => {
-        const color = sign.row.group === null || colors.length < 2 ? undefined : colors[sign.row.group];
+        const color = sign.row.group === null || colors.length < 2 ? undefined : readable(colors[sign.row.group]!);
         const rest = { color, target: 'time.signs' };
         return plan.turned ? text(x + sign.height / 2 + sign.drop, base - height, sign.label, sign.size, { ...rest, rotate: -90 })
           : text(x, base - height + sign.drop, sign.label, sign.size, { ...rest, anchor: 'middle' });

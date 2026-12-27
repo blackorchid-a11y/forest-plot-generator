@@ -1,6 +1,6 @@
 import type { Issue } from '@core/chart/contract';
 import { resolveSeries, type SeriesSettings } from '@core/chart/series';
-import type { RowView } from '@core/data/dataset';
+import type { RowView, TableView } from '@core/data/dataset';
 import { typedDecimals } from '@core/data/parse';
 import type { Moments } from '@core/stats/compare';
 import { tQuantile } from '@core/stats/distributions';
@@ -15,6 +15,9 @@ export type Spread = (typeof SPREADS)[number];
 /** Groups that are shown, in the order wanted. */
 export const visible = (names: readonly string[], settings: SeriesSettings): string[] =>
   resolveSeries(names, settings, DEFAULT_STYLE).filter((s) => !s.hidden).map((s) => s.name);
+
+/** Whether an optional column holds anything: one left blank throughout is as good as none. */
+export const isFilled = (table: TableView, role: string): boolean => table.has(role) && table.rows.some((row) => row.text(role));
 
 export class Reader {
   /** Most decimals typed in a value. */

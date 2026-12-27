@@ -37,7 +37,7 @@ export const timeSpec = object({
   /** Family of tests for the groups at each time, as in the group comparison graph. */
   test: oneOf(TESTS, 'auto'),
   /** The same subjects were measured in every group, as in a crossover trial. */
-  paired: oneOf(['auto', 'yes', 'no'] as const, 'auto'),
+  paired: oneOf(['auto', 'no'] as const, 'auto'),
   /** With three or more groups: one test of all, or each against a control. */
   versus: oneOf(['all', 'control'] as const, 'all'),
   control: str(),

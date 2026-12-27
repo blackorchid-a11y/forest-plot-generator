@@ -170,7 +170,7 @@ export function analyseCourse(data: TimeData, original: TimeData, spec: TimeSpec
     out.between = withAdjustment(found, spec.adjust, back);
   }
 
-  if (spec.within && times.length > 1) {
+  if (spec.within && spec.test !== 'none' && times.length > 1) {
     if (!data.followed) issues.push({ severity: 'info', message: 'Comparing each time with the baseline needs to know who is who: choose the column with the subjects.' });
     else {
       // Every group is a family of its own.

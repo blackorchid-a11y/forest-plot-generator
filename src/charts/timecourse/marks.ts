@@ -44,7 +44,7 @@ export function subjectLines(result: TimeResult, series: readonly Series[], at: 
     const color = alone ? own.color : tint(own.color, 0.5);
     const points = s.values.flatMap((v, t): Point[] => (v === null || !at.shows(v) ? [] : [[at.x(s.group, t), at.y(v)]]));
     const rest = { target: 'time.subjects', opacity: alone ? 0.7 : 0.6 };
-    if (points.length === 1) return [circle(...points[0]!, strokeWidth, { fill: color, ...rest })];
+    if (points.length === 1) return [circle(...points[0]!, ctx.style.dataWidth * 1.2, { fill: color, ...rest })];
     return points.length ? [path(polyline(points), { stroke: color, strokeWidth, join: 'round', dash: alone && own.dash.length ? own.dash : undefined, ...rest })] : [];
   });
 }

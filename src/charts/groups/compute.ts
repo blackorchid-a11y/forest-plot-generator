@@ -1,4 +1,5 @@
 import { type CellSummary, type Centre, NEEDS_VALUES, summariseCell, valueDecimals } from '@charts/shared/centre';
+import { isFilled } from '@charts/shared/reading';
 import type { BaseResult, Issue } from '@core/chart/contract';
 import type { TableView } from '@core/data/dataset';
 import { kernelDensity, ruleOfThumb, sheatherJones } from '@core/stats/density';
@@ -65,7 +66,7 @@ export function groupsCompute(table: TableView, spec: GroupsSpec): GroupsResult 
   if ((display === 'bar' || display === 'mean') && centre === 'none') centre = 'mean';
 
   const result: GroupsResult = {
-    ...data, issues, display, centre, geometric, clustered: table.has('subgroup'),
+    ...data, issues, display, centre, geometric, clustered: isFilled(table, 'subgroup'),
     valueName: spec.input === 'wide' ? '' : table.columns(raw ? 'value' : 'mean')[0]?.name ?? '',
     factors: { groups: table.columns('group')[0]?.name || 'Group', subgroups: table.columns('subgroup')[0]?.name || 'Subgroup' }, cells: [], pairing: { groups: false, subgroups: false, subjects: [] },
     analysis: noAnalysis(), valueDecimals: 1

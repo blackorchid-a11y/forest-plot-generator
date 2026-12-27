@@ -1,4 +1,5 @@
 import { spread } from '@charts/shared/room';
+import type { Scale } from '@core/axis/scale';
 import type { LayoutContext } from '@core/chart/contract';
 import type { BelowPlot } from '@core/chart/frame';
 import { type Series, seriesTarget } from '@core/chart/series';
@@ -29,32 +30,44 @@ export interface EndPlan {
 export function measureEnds(labels: readonly EndLabel[], ctx: LayoutContext): EndPlan {
   const size = ctx.sizes.body;
   const font = { family: ctx.style.font, size };
-  const lines = labels.map((l) => wrapText(l.text, font, ctx.width * 0.26));
+  // Long words are only broken when they would take the plot's place.
+  const word = Math.max(0, ...labels.flatMap((l) => l.text.split(' ')).map((w) => measureText(w, font)));
+  const most = Math.max(ctx.width * 0.26, Math.min(word + 0.5, ctx.width * 0.38));
+  const lines = labels.map((l) => wrapText(l.text, font, most));
   return { lines, size, width: Math.max(0, ...lines.flat().map((l) => measureText(l, font))) };
 }
 
-/** Names at the ends of the lines, or null when they do not fit above one another. */
-export function drawEnds(labels: readonly EndLabel[], plan: EndPlan, ends: readonly { x: number; y: number }[], left: number, plot: Rect, ctx: LayoutContext): SceneNode[] | null {
+const lineStep = (size: number): number => lineHeight(size) * 0.98;
+
+/** Heights of the names, each as near its line as the others allow, or null when they do not fit above one another. */
+export function placeEnds(plan: EndPlan, wanted: readonly number[], plot: Rect): { at: number[]; moved: boolean } | null {
+  const step = lineStep(plan.size);
+  const at = spread(wanted, plan.lines.map((l) => l.length * step), plot.y - plan.size * 0.3, plot.y + plot.height + plan.size * 0.3);
+  return at && { at, moved: at.some((y, i) => Math.abs(y - wanted[i]!) > step * 0.55) };
+}
+
+/** Names at the ends of the lines, starting at `left`. */
+export function drawEnds(labels: readonly EndLabel[], plan: EndPlan, at: readonly number[], ends: readonly { x: number; y: number; early: boolean }[], left: number, ctx: LayoutContext): SceneNode[] {
   const { size } = plan;
-  const step = lineHeight(size) * 0.98;
-  const heights = plan.lines.map((l) => l.length * step);
-  const at = spread(ends.map((e) => e.y), heights, plot.y - size * 0.3, plot.y + plot.height + size * 0.3);
-  if (!at) return null;
+  const step = lineStep(size);
   const shift = centreShift({ family: ctx.style.font, size });
   return labels.flatMap((label, i) => {
     const lines = plan.lines[i]!;
     const nodes: SceneNode[] = [];
-    const { x, y } = ends[i]!;
+    const { x, y, early } = ends[i]!;
     // A fine line leads from a line that ends early, or whose name had to move.
-    if (left - x > size * 1.6 || Math.abs(at[i]! - y) > step * 0.55) {
-      nodes.push(line(x + size * 0.3, y, left - 1.5, at[i]!, { stroke: label.color, strokeWidth: ctx.style.axisWidth * 0.7, target: label.target }));
+    if (early || Math.abs(at[i]! - y) > step * 0.55) {
+      nodes.push(line(x + size * 0.25, y, left - size * 0.25, at[i]!, { stroke: label.color, strokeWidth: ctx.style.axisWidth * 0.7, target: label.target }));
     }
     lines.forEach((value, k) => nodes.push(text(left, at[i]! + (k - (lines.length - 1) / 2) * step + shift, value, size, {
-      color: contrast(label.color, '#FFFFFF') >= 3 ? label.color : undefined, target: label.target, edit: lines.length === 1 ? label.edit : undefined
+      color: readable(label.color), target: label.target, edit: lines.length === 1 ? label.edit : undefined
     })));
     return nodes;
   });
 }
+
+/** The colour for text of a group, or the usual ink when it is too pale to read. */
+export const readable = (color: string): string | undefined => (contrast(color, '#FFFFFF') >= 3 ? color : undefined);
 
 /** Names of shaded periods, in as many rows as they need. */
 export function periodNames(periods: readonly { from: number; to: number; label: string }[], plot: Rect, ctx: LayoutContext): { height: number; draw: (bottom: number) => SceneNode[] } {
@@ -91,7 +104,7 @@ export function fitting(at: readonly number[], widths: readonly number[], gap: n
 }
 
 /** A table under the axis with the number measured at each time. */
-export function countTable(result: TimeResult, series: readonly Series[], xOf: (plot: Rect, time: number) => number, first: number, ctx: LayoutContext): BelowPlot {
+export function countTable(result: TimeResult, series: readonly Series[], xOf: (plot: Rect, axis: Scale | null, time: number) => number, first: number, ctx: LayoutContext): BelowPlot {
   const { style, sizes } = ctx;
   const font = { family: style.font, size: sizes.small };
   const step = lineHeight(sizes.small);
@@ -106,20 +119,21 @@ export function countTable(result: TimeResult, series: readonly Series[], xOf: (
   return {
     height: top + heading + names.reduce((a, n) => a + n.length * step, 0) + 1,
     left: Math.max(0, nameWidth + gap * 1.4 + (wide[0] ?? 0) / 2 - first),
-    draw: (plot, start) => {
+    draw: (plot, start, axis) => {
+      const at = result.places.map((_, t) => xOf(plot, axis, t));
       const nodes: SceneNode[] = [];
       let y = start + top;
       if (heading) {
         nodes.push(text(0, y + step * 0.78, 'Number measured', sizes.small, { bold: true, target: 'time.counts' }));
         y += heading;
       }
-      const inside = result.places.map((_, t) => t).filter((t) => xOf(plot, t) >= plot.x - 0.5 && xOf(plot, t) <= plot.x + plot.width + 0.5);
-      const shown = fitting(inside.map((t) => xOf(plot, t)), inside.map((t) => wide[t]!), gap).map((i) => inside[i]!);
+      const inside = result.places.map((_, t) => t).filter((t) => at[t]! >= plot.x - 0.5 && at[t]! <= plot.x + plot.width + 0.5);
+      const shown = fitting(inside.map((t) => at[t]!), inside.map((t) => wide[t]!), gap).map((i) => inside[i]!);
       series.forEach((s, g) => {
         names[g]!.forEach((value, k) => nodes.push(text(0, y + step * (k + 0.78), value, sizes.small, {
           target: alone ? 'time.counts' : seriesTarget(s.name), edit: !alone && names[g]!.length === 1 ? seriesTarget(s.name) : undefined
         })));
-        for (const t of shown) nodes.push(text(xOf(plot, t), y + step * 0.78, counts[g]![t]!, sizes.small, { anchor: 'middle', target: 'time.counts' }));
+        for (const t of shown) nodes.push(text(at[t]!, y + step * 0.78, counts[g]![t]!, sizes.small, { anchor: 'middle', target: 'time.counts' }));
         y += names[g]!.length * step;
       });
       return nodes;

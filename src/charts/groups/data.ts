@@ -1,4 +1,4 @@
-import { Reader, visible } from '@charts/shared/reading';
+import { isFilled, Reader, visible } from '@charts/shared/reading';
 import type { Issue } from '@core/chart/contract';
 import { distinct } from '@core/chart/series';
 import type { TableView } from '@core/data/dataset';
@@ -41,7 +41,7 @@ export function readGroups(table: TableView, spec: GroupsSpec, issues: Issue[]):
   const cells = new Map<string, Cell>();
   const groups: string[] = [];
   const subgroups: string[] = [];
-  const clustered = table.has('subgroup');
+  const clustered = isFilled(table, 'subgroup');
   const reader = new Reader(issues, spec.y.scale === 'log');
   const cellOf = (group: string, subgroup: string): Cell => {
     const key = JSON.stringify([group, subgroup]);
@@ -101,7 +101,7 @@ export function readGroups(table: TableView, spec: GroupsSpec, issues: Issue[]):
   const shown = visible(allGroups, spec.groups);
   const shownSub = clustered ? visible(allSubgroups, spec.subgroups) : [''];
   return {
-    allGroups, allSubgroups, groups: shown, subgroups: shownSub, decimals: reader.decimals, hasIds: spec.input !== 'summary' && table.has('id'),
+    allGroups, allSubgroups, groups: shown, subgroups: shownSub, decimals: reader.decimals, hasIds: spec.input !== 'summary' && isFilled(table, 'id'),
     cells: shown.flatMap((group) => shownSub.map((subgroup) => cells.get(JSON.stringify([group, subgroup])) ?? { group, subgroup, values: [], typed: null }))
   };
 }

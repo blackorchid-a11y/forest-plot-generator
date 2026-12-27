@@ -158,7 +158,7 @@ function legendText(result: TimeResult, spec: TimeSpec, names: readonly string[]
 
   const sizes = result.cells.map((row) => row.map((c) => c.n).filter((n) => n > 0));
   const range = (list: readonly number[]) => (Math.min(...list) === Math.max(...list) ? formatCount(list[0]!) : `${formatCount(Math.min(...list))} to ${formatCount(Math.max(...list))}`);
-  if (sizes.every((l) => l.length)) {
+  if (sizes.length && sizes.every((l) => l.length)) {
     const constant = new Set(sizes.map(range)).size === 1;
     out.push(!several || constant ? `n = ${range(sizes[0]!)}${several ? ' in each group' : ''} at each time.` : `n at each time: ${names.map((n, g) => `${n} ${range(sizes[g]!)}`).join('; ')}.`);
   }
