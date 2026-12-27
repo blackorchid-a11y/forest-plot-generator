@@ -19,11 +19,11 @@ test('working in the table and the figure', async (t) => {
     await d.type(0, 1, '31');
     assert.equal(await d.text(0, 1), '31');
     assert.match(await d.figure(), /31 ?\/148/);
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     assert.equal(await d.text(0, 1), '21');
-    await page.keyboard.press('Control+y');
+    await page.keyboard.press('ControlOrMeta+y');
     assert.equal(await d.text(0, 1), '31');
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
   });
 
   await t.test('the first character typed is kept and arrow keys move on', async () => {
@@ -32,7 +32,7 @@ test('working in the table and the figure', async (t) => {
     await page.keyboard.press('ArrowDown');
     assert.equal(await d.text(2, 0), 'Zeta');
     assert.match(await d.cell(3, 0).getAttribute('class'), /grid-active/);
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
   });
 
   await t.test('Escape leaves the cell as it was, F2 edits what is there', async () => {
@@ -44,7 +44,7 @@ test('working in the table and the figure', async (t) => {
     await page.keyboard.type('b');
     await page.keyboard.press('Tab');
     assert.equal(await d.text(1, 0), 'Berg 2012b');
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
   });
 
   await t.test('a cell that is not a number is flagged, kept, and explained', async () => {
@@ -56,7 +56,7 @@ test('working in the table and the figure', async (t) => {
     await page.getByText('“abc” is not a number').waitFor();
     await page.keyboard.press('Escape');
     await d.cell(5, 5).click();
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     assert.equal(await d.text(1, 1), '14');
   });
 
@@ -64,7 +64,7 @@ test('working in the table and the figure', async (t) => {
     await d.cell(0, 0).click();
     await page.keyboard.press('Alt+ArrowDown');
     assert.equal(await d.text(1, 0), 'Aldana 2009');
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     const from = await page.locator('[data-row-head]').nth(0).boundingBox();
     const to = await page.locator('[data-row-head]').nth(2).boundingBox();
     await page.mouse.move(from.x + 12, from.y + 14);
@@ -73,23 +73,23 @@ test('working in the table and the figure', async (t) => {
     await page.mouse.move(to.x + 12, to.y + to.height - 2, { steps: 4 });
     await page.mouse.up();
     assert.equal(await d.text(2, 0), 'Aldana 2009');
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     assert.equal(await d.text(0, 0), 'Aldana 2009');
   });
 
   await t.test('copy, paste, fill down and clear work on ranges', async () => {
     await d.cell(0, 1).click();
     await page.keyboard.press('Shift+ArrowDown');
-    await page.keyboard.press('Control+c');
+    await page.keyboard.press('ControlOrMeta+c');
     await d.cell(12, 1).click();
-    await page.keyboard.press('Control+v');
+    await page.keyboard.press('ControlOrMeta+v');
     await d.until(async () => (await d.text(13, 1)) === '14', 'the pasted cells');
     assert.equal(await d.text(12, 1), '21');
-    await page.keyboard.press('Control+d');
+    await page.keyboard.press('ControlOrMeta+d');
     assert.equal(await d.text(13, 1), '21');
     await page.keyboard.press('Delete');
     assert.equal(await d.text(12, 1), '');
-    for (let i = 0; i < 3; i += 1) await page.keyboard.press('Control+z');
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press('ControlOrMeta+z');
     assert.match(await page.locator('.data-count').innerText(), /^8 rows/);
   });
 
@@ -98,7 +98,7 @@ test('working in the table and the figure', async (t) => {
     await page.getByRole('menuitem', { name: 'Leave row out' }).click();
     assert.doesNotMatch(await d.figure(), /Duarte 2015/);
     assert.match(await page.locator('.data-count').innerText(), /1 left out/);
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     assert.match(await d.figure(), /Duarte 2015/);
   });
 
@@ -119,8 +119,8 @@ test('working in the table and the figure', async (t) => {
     await page.locator('.text-editor').fill('Aldana 2010');
     await page.keyboard.press('Enter');
     assert.equal(await d.text(0, 0), 'Aldana 2010');
-    await page.keyboard.press('Control+z');
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
+    await page.keyboard.press('ControlOrMeta+z');
     assert.match(await d.figure(), /Favours drug/);
   });
 
@@ -143,7 +143,7 @@ test('working in the table and the figure', async (t) => {
     await page.getByRole('button', { name: 'Open the example' }).click();
     await d.until(async () => (await page.locator('.page g[data-target^="panel:"]').count()) === 2, 'two graphs');
     assert.match(await page.locator('.data-count').innerText(), /6 rows|7 rows|8 rows/);
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await d.until(async () => (await page.locator('.page g[data-target^="panel:"]').count()) === 1, 'one graph again');
   });
 

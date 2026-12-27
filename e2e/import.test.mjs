@@ -59,7 +59,7 @@ test('bringing data in', async (t) => {
     assert.equal(await d.text(2, 4), 'ns');
     assert.equal(await d.cell(2, 4).getAttribute('aria-invalid'), 'true');
     assert.match(await d.figure(), /Adults[\s\S]*Trial A[\s\S]*1\.5 \(1\.2–1\.9\)/);
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     assert.equal(await d.text(0, 0), 'Trial Ñ');
   });
 
@@ -82,7 +82,7 @@ test('bringing data in', async (t) => {
   await t.test('pasting a whole table from a spreadsheet', async () => {
     await d.copy('Name\tHR\tLower\tUpper\r\nAge\t1.10\t1.02\t1.19\r\nSex\t0.95\t0.70\t1.30\r\n');
     await d.cell(0, 0).click();
-    await page.keyboard.press('Control+v');
+    await page.keyboard.press('ControlOrMeta+v');
     await page.getByRole('button', { name: 'Replace the table' }).click();
     await d.until(async () => (await d.text(1, 0)) === 'Sex', 'the pasted table');
     assert.match(await d.figure(), /1\.10 \(1\.02–1\.19\)/);
@@ -92,7 +92,7 @@ test('bringing data in', async (t) => {
     await page.locator('.grid-role').nth(1).click();
     await page.getByRole('menuitemcheckbox', { name: 'Not used in the graph' }).click();
     await page.getByText('Choose the column for').waitFor();
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     await page.getByText('Choose the column for').waitFor({ state: 'detached' });
   });
   await d.close();

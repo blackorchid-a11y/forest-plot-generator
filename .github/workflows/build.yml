@@ -11,79 +11,73 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Re-attach installers to this existing release (e.g. v3.2.0). Leave empty for a plain build.'
+        description: 'Re-attach installers to this existing release (e.g. v4.0.0). Leave empty for a plain build.'
         required: false
         default: ''
+
+permissions:
+  contents: read
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Non-empty only when the installers should be attached to a release.
   RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
 
 jobs:
-  test:
+  check:
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
       with:
         ref: ${{ env.RELEASE_TAG }}
 
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
+    - uses: actions/setup-node@v5
       with:
-        node-version: '20'
+        node-version: '24'
 
     # npm ci installs exactly what package-lock.json pins (including the
     # aliased, integrity-checked SheetJS) and fails if the lockfile is stale.
-    - name: Install dependencies
-      run: npm ci
-
-    - name: Lint
-      run: npm run lint
-
-    # The stylesheet is generated from the classes used in the source, and is
-    # committed. Nothing enforced that until now, so it silently went stale.
-    - name: Stylesheet is up to date
-      run: |
-        npm run build-css
-        git diff --exit-code vendor/tailwind.css
-
-    - name: Unit tests
+    - run: npm ci
+    - run: npm run typecheck
+    - run: npm run lint
+    - name: Unit tests, statistics against R, and generated figures
       run: npm test
 
-    # The smoke test drives the real Electron window, so it needs a display.
-    - name: Smoke test
-      run: xvfb-run -a --server-args="-screen 0 1600x1000x24" npm run test:smoke
+    # These drive the real app, which needs a display.
+    - name: End-to-end tests
+      run: xvfb-run -a --server-args="-screen 0 1600x1000x24" npm run test:e2e
 
   build-windows:
-    needs: test
+    needs: check
     runs-on: windows-latest
     permissions:
       contents: write
-    
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
       with:
         ref: ${{ env.RELEASE_TAG }}
-    
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
+
+    - uses: actions/setup-node@v5
       with:
-        node-version: '20'
-    
-    # npm ci installs exactly what package-lock.json pins (including the
-    # aliased, integrity-checked SheetJS) and fails if the lockfile is stale.
-    - name: Install dependencies
-      run: npm ci
-    
-    - name: Build Windows app
-      run: npm run build
-    
-    - name: Upload Windows installer
-      uses: actions/upload-artifact@v4
+        node-version: '24'
+
+    - run: npm ci
+    - run: npm run build
+
+    - uses: actions/upload-artifact@v5
       with:
         name: windows-installer
         path: dist/*.exe
+        if-no-files-found: error
+
+    # After the upload, so that an installer can still be tried by hand when
+    # something fails on this system only. It is not attached to a release then.
+    - name: End-to-end tests
+      run: npm run test:e2e
 
     # Release runs only. GitHub turns the spaces in the file name into dots:
     # Forest.Plot.Generator.Setup.<version>.exe. bash, so the glob expands.
@@ -95,34 +89,32 @@ jobs:
       run: gh release upload "$RELEASE_TAG" dist/*Setup*.exe --clobber --repo "$GITHUB_REPOSITORY"
 
   build-macos:
-    needs: test
+    needs: check
     runs-on: macos-latest
     permissions:
       contents: write
-    
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
       with:
         ref: ${{ env.RELEASE_TAG }}
-    
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
+
+    - uses: actions/setup-node@v5
       with:
-        node-version: '20'
-    
-    # npm ci installs exactly what package-lock.json pins (including the
-    # aliased, integrity-checked SheetJS) and fails if the lockfile is stale.
-    - name: Install dependencies
-      run: npm ci
-    
-    - name: Build macOS app
-      run: npm run build-mac
-    
-    - name: Upload macOS installer
-      uses: actions/upload-artifact@v4
+        node-version: '24'
+
+    - run: npm ci
+    - run: npm run build-mac
+
+    - uses: actions/upload-artifact@v5
       with:
         name: macos-installer
         path: dist/*.dmg
+        if-no-files-found: error
+
+    # After the upload, so that an installer can still be tried by hand when
+    # something fails on this system only. It is not attached to a release then.
+    - name: End-to-end tests
+      run: npm run test:e2e
 
     # Release runs only: Forest.Plot.Generator-<version>-arm64.dmg.
     - name: Attach installer to the release

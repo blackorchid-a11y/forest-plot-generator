@@ -7,6 +7,8 @@ import { join, resolve } from 'node:path';
 import { _electron } from 'playwright';
 
 const APP = resolve(import.meta.dirname, '..');
+/** Set to an installed or packaged app to test that instead of the build in out/. */
+const PACKAGED = process.env.E2E_APP;
 
 /** A folder for one test file, removed when it ends. */
 export async function workFolder(t) {
@@ -20,7 +22,8 @@ export async function workFolder(t) {
  * error fails the test when the app is closed.
  */
 export async function launch(folder, { profile = 'profile', files = [] } = {}) {
-  const app = await _electron.launch({ args: ['--no-sandbox', `--user-data-dir=${join(folder, profile)}`, APP, ...files] });
+  const args = ['--no-sandbox', `--user-data-dir=${join(folder, profile)}`];
+  const app = await _electron.launch(PACKAGED ? { executablePath: PACKAGED, args: [...args, ...files] } : { args: [...args, APP, ...files] });
   const page = await app.firstWindow();
   page.setDefaultTimeout(10000);
   const problems = [];

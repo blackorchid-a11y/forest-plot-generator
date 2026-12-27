@@ -14,12 +14,12 @@ test('saving, opening and recovering', async (t) => {
     await d.type(0, 0, 'Edited 2020');
     await d.page.locator('[title="Unsaved changes"]').waitFor();
     await d.saveAs(saved);
-    await d.page.keyboard.press('Control+s');
+    await d.page.keyboard.press('ControlOrMeta+s');
     await d.page.locator('[title="Unsaved changes"]').waitFor({ state: 'detached' });
     assert.match(await readFile(saved, 'utf8'), /Edited 2020/);
     await d.saveAs(null);
     await d.type(1, 0, 'Second edit');
-    await d.page.keyboard.press('Control+s');
+    await d.page.keyboard.press('ControlOrMeta+s');
     await d.until(async () => (await readFile(saved, 'utf8')).includes('Second edit'), 'the second save');
     assert.equal(await d.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle()), 'My figure – Forest Plot Generator');
   });
@@ -55,7 +55,7 @@ test('saving, opening and recovering', async (t) => {
     assert.equal(await d.text(0, 0), 'Before the crash');
     await d.page.locator('[title="Unsaved changes"]').waitFor();
     await d.saveAs(join(folder, 'restored'));
-    await d.page.keyboard.press('Control+s');
+    await d.page.keyboard.press('ControlOrMeta+s');
     await d.page.locator('[title="Unsaved changes"]').waitFor({ state: 'detached' });
     assert.ok((await stat(join(folder, 'restored.medfig'))).size > 100);
     await d.until(async () => !(await readFile(copy, 'utf8').catch(() => '')), 'the recovery copy to go');
@@ -81,7 +81,7 @@ test('saving, opening and recovering', async (t) => {
     assert.match(await d.figure(), /Near one[\s\S]*Row A[\s\S]*0\.97 \(0\.95–0\.99\)/);
     await d.type(0, 0, 'Changed');
     await d.saveAs(join(folder, 'converted.medfig'));
-    await d.page.keyboard.press('Control+s');
+    await d.page.keyboard.press('ControlOrMeta+s');
     await d.until(() => stat(join(folder, 'converted.medfig')).then(() => true, () => false), 'the new file');
     assert.equal(await readFile(old, 'utf8'), text);
   });
@@ -90,7 +90,7 @@ test('saving, opening and recovering', async (t) => {
     const broken = join(folder, 'broken.medfig');
     await writeFile(broken, '{"plots": [');
     await d.choose(broken);
-    await d.page.keyboard.press('Control+o');
+    await d.page.keyboard.press('ControlOrMeta+o');
     await d.page.getByText('This file is damaged').waitFor();
     assert.equal(await d.text(0, 0), 'Changed');
   });

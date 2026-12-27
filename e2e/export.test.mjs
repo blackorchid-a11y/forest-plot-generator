@@ -16,7 +16,7 @@ test('exporting', async (t) => {
 
   const save = async (kind, file) => {
     await d.saveAs(join(folder, file));
-    await page.keyboard.press('Control+e');
+    await page.keyboard.press('ControlOrMeta+e');
     await page.getByRole('radio', { name: new RegExp(`^${kind}`) }).click();
     await page.locator('.dialog footer .button-primary').click();
     await page.getByText(`Exported “${file}”`).waitFor({ timeout: 30000 });
@@ -58,7 +58,7 @@ test('exporting', async (t) => {
   });
 
   await t.test('copying puts a picture on the clipboard', async () => {
-    await page.keyboard.press('Control+e');
+    await page.keyboard.press('ControlOrMeta+e');
     await page.getByRole('button', { name: 'Copy as a picture' }).click();
     await page.getByText('Figure copied').waitFor();
     const types = await d.app.evaluate(async ({ clipboard }) => (await clipboard.read()).flatMap((item) => item.types));
