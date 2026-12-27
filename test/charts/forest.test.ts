@@ -40,7 +40,7 @@ describe('forest: reading rows', () => {
     const r = forestCompute(tableOf(COUNTS, [['A', 5, 4, 1, 10], ['B', 1.5, 10, 2, 10], ['C', 0, 10, 0, 10], ['D', 3, 10, 5, 10]]), spec({ input: 'counts' }));
     expect(r.issues.map((i) => i.message)).toEqual([
       'A: has more events than participants.', 'B: needs whole numbers, with totals above 0.',
-      'C: has no events in either group, so it is listed but gives no estimate.'
+      'C: has no events in either group, so it gives no estimate.'
     ]);
     expect(r.studyCount).toBe(1);
   });

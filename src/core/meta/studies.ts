@@ -104,7 +104,7 @@ export function readStudy(
     out.counts = counts;
     out.n = counts.n1 + counts.n2;
     out.effect = effectFromCounts(counts, measure as 'OR' | 'RR' | 'RD' | 'PETO');
-    if (!out.effect) complain('has no events in either group, so it is listed but gives no estimate.');
+    if (!out.effect) complain('has no events in either group, so it gives no estimate.');
   } else if (input === 'means') {
     const values = ['m1', 'sd1', 'n1', 'm2', 'sd2', 'n2'].map(read);
     if (values.some((v) => v === null)) {

@@ -49,10 +49,21 @@ export function xAxisSize(title: string, width: number, ctx: DrawContext): XAxis
   return { height: labels + titleHeight, titleLines };
 }
 
+/** Middle of an axis title: that of the axis, unless a short axis at the edge would push the text off the page. */
+function titleCentre(value: string, from: number, to: number, ctx: DrawContext, page?: number): number {
+  const half = measureText(value, { family: ctx.style.font, size: ctx.sizes.body }) / 2;
+  const centre = (from + to) / 2;
+  return page === undefined ? centre : Math.max(half, Math.min(centre, page - half));
+}
+
 /** Draws a horizontal numeric axis whose line is at y. */
 export function drawXAxis(
   scale: Scale, y: number, layout: XAxisLayout, ctx: DrawContext,
-  { keep, target = 'axis.x', edit, showLine = true }: { keep?: number; target?: string; edit?: string; showLine?: boolean } = {}
+  { keep, target = 'axis.x', edit, showLine = true, page }: {
+    keep?: number; target?: string; edit?: string; showLine?: boolean;
+    /** Width of the panel, which the title may not leave. */
+    page?: number;
+  } = {}
 ): SceneNode[] {
   const { style, sizes } = ctx;
   const nodes: SceneNode[] = [];
@@ -70,7 +81,7 @@ export function drawXAxis(
     nodes.push(text(scale.at(value), labelY, label, sizes.small, { anchor: 'middle', target }));
   }
   layout.titleLines.forEach((value, i) => {
-    nodes.push(text((scale.from + scale.to) / 2, labelY + sizes.small * 0.22 + TITLE_GAP + lineHeight(sizes.body) * (i + 0.78),
+    nodes.push(text(titleCentre(value, scale.from, scale.to, ctx, page), labelY + sizes.small * 0.22 + TITLE_GAP + lineHeight(sizes.body) * (i + 0.78),
       value, sizes.body, { anchor: 'middle', target, edit: layout.titleLines.length === 1 ? edit : undefined }));
   });
   return nodes;
@@ -161,8 +172,8 @@ export function categorySize(labels: readonly string[], band: number, title: str
 
 export function drawCategoryAxis(
   centres: readonly number[], from: number, to: number, y: number, layout: CategoryLayout, ctx: DrawContext,
-  { target = 'axis.x', edit, ticks = true, labelEdit }: {
-    target?: string; edit?: string; ticks?: boolean; labelEdit?: (index: number) => string | undefined;
+  { target = 'axis.x', edit, ticks = true, labelEdit, page }: {
+    target?: string; edit?: string; ticks?: boolean; labelEdit?: (index: number) => string | undefined; page?: number;
   } = {}
 ): SceneNode[] {
   const { style, sizes } = ctx;
@@ -184,7 +195,7 @@ export function drawCategoryAxis(
   });
   layout.titleLines.forEach((value, i) => {
     const bottom = y + layout.height;
-    nodes.push(text((from + to) / 2, bottom - lineHeight(sizes.body) * (layout.titleLines.length - i - 0.78), value, sizes.body, {
+    nodes.push(text(titleCentre(value, from, to, ctx, page), bottom - lineHeight(sizes.body) * (layout.titleLines.length - i - 0.78), value, sizes.body, {
       anchor: 'middle', target, edit: layout.titleLines.length === 1 ? edit : undefined
     }));
   });

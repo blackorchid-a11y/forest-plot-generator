@@ -16,7 +16,7 @@ const counts = reference.counts as Record<string, TwoByTwo[]>;
 const tests = reference.tests as unknown as Record<string, Record<string, Numbers> & { mixed: (Numbers & { method: string })[] }>;
 const fills = reference.fills as unknown as Record<string, Fill[]>;
 
-const KEYS = ['bias', 'se', 'low', 'high', 'statistic', 'p', 'limit', 'limitLow', 'limitHigh'] as const;
+const KEYS = ['bias', 'se', 'low', 'high', 'statistic', 'p', 'limit', 'limitLow', 'limitHigh', 'limitP'] as const;
 const compare = (actual: AsymmetryTest | null, expected: Numbers, tolerance: number) => {
   for (const key of KEYS) if (typeof expected[key] === 'number') expectClose(actual?.[key], expected[key], tolerance, key);
 };

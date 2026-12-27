@@ -22,6 +22,7 @@ export interface AsymmetryTest {
   limit: number;
   limitLow: number;
   limitHigh: number;
+  limitP: number;
 }
 
 /** Weighted straight line of effect on predictor, in every classic version of the test. */
@@ -32,7 +33,7 @@ function regressionTest(y: readonly number[], x: readonly number[], weights: rea
   return {
     bias: fit.slope, se: fit.seSlope, low: fit.slope - t * fit.seSlope, high: fit.slope + t * fit.seSlope,
     statistic: fit.slope / fit.seSlope, df: fit.df, p: fit.pSlope,
-    limit: fit.intercept, limitLow: fit.intercept - t * fit.seIntercept, limitHigh: fit.intercept + t * fit.seIntercept
+    limit: fit.intercept, limitLow: fit.intercept - t * fit.seIntercept, limitHigh: fit.intercept + t * fit.seIntercept, limitP: fit.pIntercept
   };
 }
 
@@ -130,7 +131,7 @@ export function mixedEggerTest(effects: readonly Effect[], method: RandomMethod,
   // A z test, as metafor's default is.
   return {
     tau2, bias: fit.b1, se, low: fit.b1 - z * se, high: fit.b1 + z * se, statistic, df: Infinity, p: normalTwoSided(statistic),
-    limit: fit.b0, limitLow: fit.b0 - z * seLimit, limitHigh: fit.b0 + z * seLimit
+    limit: fit.b0, limitLow: fit.b0 - z * seLimit, limitHigh: fit.b0 + z * seLimit, limitP: normalTwoSided(fit.b0 / seLimit)
   };
 }
 

@@ -30,6 +30,10 @@ export interface Series {
 /** Distinct names in the order in which they first appear. */
 export const distinct = (names: Iterable<string>): string[] => [...new Set(names)];
 
+/** Group cells as names: blanks become "No group", unless no row has a group at all. */
+export const nameGroups = (cells: readonly string[]): string[] =>
+  (cells.some(Boolean) ? cells.map((c) => c || 'No group') : [...cells]);
+
 /** What was chosen for one group, or the defaults. */
 export const seriesStyle = (settings: SeriesSettings, name: string): SeriesSettings['styles'][string] =>
   (Object.hasOwn(settings.styles, name) ? settings.styles[name]! : { label: '', color: null, hidden: false });

@@ -24,6 +24,8 @@ export interface NumericAxis {
   target?: string;
   /** Wanted number of ticks; by default it depends on the axis length. */
   count?: number;
+  /** y axis only: smallest value at the top, as the standard error in a funnel plot. */
+  reverse?: boolean;
 }
 
 export interface CategoricalAxis {
@@ -74,6 +76,8 @@ export interface Frame {
   back: SceneNode[];
   /** Axes, titles, legend and notes, to draw after the data. */
   front: SceneNode[];
+  /** Where a legend inside the plotting area is, so that other text can avoid it. */
+  legendBox: Rect | null;
   insets: Insets;
   width: number;
   height: number;
@@ -98,8 +102,10 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
     column: position === 'right' || inside
   });
 
-  const natural = Math.max(width * (spec.aspect ?? 0.72), 90) + (spec.below?.height ?? 0) + notesHeight;
-  const height = ctx.height ?? natural;
+  // A legend of many rows makes the panel taller, not the graph smaller.
+  const extraRows = position === 'top' || position === 'bottom' ? Math.max(0, legend.height - lineHeight(sizes.body) * 1.1) : 0;
+  const natural = Math.max(width * (spec.aspect ?? 0.72), 90) + (spec.below?.height ?? 0) + notesHeight + extraRows;
+  let height = ctx.height ?? natural;
 
   const min = ctx.minInsets ?? {};
   let top = Math.max(sizes.small * 0.6, spec.headroom ?? 0);
@@ -143,6 +149,8 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
     bottom = xLayout.height + (spec.below?.height ?? 0) + notesHeight;
     if (position === 'bottom' && legend.height) bottom += legend.height + LEGEND_GAP;
     bottom = Math.max(bottom, min.bottom ?? 0);
+    // Without a fixed height, long titles and legends never squeeze the graph flat.
+    if (ctx.height === null) height = Math.max(natural, top + bottom + Math.min(width * 0.4, 60));
     plotWidth = Math.max(width - left - right, 24);
     plotHeight = Math.max(height - top - bottom, 24);
     if (spec.square) {
@@ -153,7 +161,13 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
     }
   }
 
-  const y = makeScale(yDomain, plot.y + plot.height, plot.y);
+  // A legend that is too large for its place beside or inside the graph goes below it.
+  const tooLarge = position === 'right' ? legend.height > height - plot.y
+    : inside && (legend.height > plot.height * 0.8 || legend.width > plot.width * 0.8);
+  if (spec.legend && tooLarge) return layoutFrame({ ...spec, legend: { ...spec.legend, position: 'bottom' } }, ctx);
+
+  const [low, high] = [plot.y + plot.height, plot.y];
+  const y = spec.y.reverse ? makeScale(yDomain, high, low) : makeScale(yDomain, low, high);
   const x = makeScale(xDomain ?? { type: 'linear', min: 0, max: 1, ticks: [] }, plot.x, plot.x + plot.width);
   const count = spec.x.kind === 'category' ? spec.x.labels.length : 0;
   const band = count ? plot.width / count : 0;
@@ -175,17 +189,18 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
   }
   if (spec.x.kind === 'number') {
     front.push(...drawXAxis(x, base, xLayout as XAxisLayout, ctx, {
-      keep: spec.x.keep, edit: spec.x.edit, target: spec.x.target ?? 'axis.x'
+      keep: spec.x.keep, edit: spec.x.edit, target: spec.x.target ?? 'axis.x', page: width
     }));
   } else {
     front.push(...drawCategoryAxis(centres, plot.x, plot.x + plot.width, base, xLayout as CategoryLayout, ctx, {
-      edit: spec.x.edit, labelEdit: spec.x.labelEdit, target: spec.x.target ?? 'axis.x'
+      edit: spec.x.edit, labelEdit: spec.x.labelEdit, target: spec.x.target ?? 'axis.x', page: width
     }));
   }
   front.push(...drawYAxis(y, plot.x, yLayout, ctx, {
     edit: spec.y.edit, target: spec.y.target ?? 'axis.y', titleX: spec.square ? undefined : 0
   }));
 
+  let legendBox: Rect | null = null;
   let cursor = base + xLayout.height;
   if (spec.below) {
     front.push(...spec.below.draw(plot, cursor, xDomain ? x : null));
@@ -207,6 +222,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
     };
     const [dx, dy] = place[position];
     front.push(group(legend.nodes, { dx, dy: Math.max(0, dy), target: 'legend' }));
+    if (inside) legendBox = { x: dx, y: dy, width: legend.width, height: legend.height };
   }
   if (position === 'bottom' && legend.height) cursor += legend.height + LEGEND_GAP;
   noteLines.forEach((value, i) => {
@@ -215,7 +231,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
 
   const insets = { left: plot.x, right: width - plot.x - plot.width, top: plot.y, bottom: height - base };
   return {
-    plot, x, y, centres, band, back, front, insets, width, height,
+    plot, x, y, centres, band, back, front, legendBox, insets, width, height,
     finish: (data, unclipped = []) => ({
       width,
       height,
