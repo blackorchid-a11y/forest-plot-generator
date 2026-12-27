@@ -1,4 +1,4 @@
-import { decimalsFor, DEFAULT_NUMBER_FORMAT, formatFixed, formatPlain, type NumberFormat } from '../format/numbers';
+import { decimalsFor, DEFAULT_NUMBER_FORMAT, formatCount, formatFixed, formatPlain, type NumberFormat } from '../format/numbers';
 
 export type ScaleType = 'linear' | 'log';
 
@@ -21,6 +21,10 @@ export interface Domain {
   min: number;
   max: number;
   ticks: number[];
+  /** Write each tick as it is (0.5, 1, 24) instead of with equal decimals. */
+  plain?: boolean;
+  /** Labels without a minus sign, for bars that run both ways from a middle. */
+  absolute?: boolean;
   /** Shown next to the axis when the user's own limits could not be used. */
   problem?: string;
 }
@@ -95,6 +99,14 @@ export function logTicks(min: number, max: number, count: number, reference?: nu
   });
 }
 
+/** Ticks at round numbers. An axis that does not end on ticks still gets two or three, or it could not be read. */
+function automaticTicks(low: number, high: number, count: number): number[] {
+  for (let wanted = count; ; wanted *= 1.3) {
+    const ticks = linearTicks(low, high, niceStep(high - low, wanted));
+    if (ticks.length >= Math.min(3, count) || wanted > 12) return ticks;
+  }
+}
+
 export interface DomainRequest {
   /** Data values that must be visible. */
   values: readonly number[];
@@ -111,6 +123,8 @@ export interface DomainRequest {
   padding?: number;
   /** End the axis on ticks (usual for y axes). */
   toTicks?: boolean;
+  /** See Domain. */
+  plain?: boolean;
 }
 
 /** Works out the limits and ticks of a numeric axis. */
@@ -180,8 +194,8 @@ export function resolveDomain(request: DomainRequest): Domain {
   const custom = asked.filter((t) => t >= low - 1e-12 && t <= high + 1e-12);
   const ticks = custom.length
     ? [...new Set(custom)].sort((a, b) => a - b)
-    : log ? logTicks(low, high, count, reference) : linearTicks(low, high, niceStep(high - low, count));
-  return { type: options.scale, min: low, max: high, ticks, ...(problem ? { problem } : {}) };
+    : log ? logTicks(low, high, count, reference) : automaticTicks(low, high, count);
+  return { type: options.scale, min: low, max: high, ticks, ...(request.plain ? { plain: true } : {}), ...(problem ? { problem } : {}) };
 }
 
 export interface Scale extends Domain {
@@ -221,9 +235,10 @@ export function makeScale(domain: Domain, from: number, to: number): Scale {
  * throughout (0.0, 0.5, 1.0); a log axis writes each value as it is.
  */
 export function tickLabels(domain: Domain, format: NumberFormat = DEFAULT_NUMBER_FORMAT): string[] {
-  if (domain.type === 'log') return domain.ticks.map((t) => formatPlain(t, format));
+  const plain = (t: number) => (Number.isInteger(t) && Math.abs(t) < 1e9 ? formatCount(t) : formatPlain(t, format));
+  if (domain.type === 'log' || domain.plain) return domain.ticks.map(plain);
   const largest = Math.max(0, ...domain.ticks.map(Math.abs));
   if (largest >= 1e9 || (largest > 0 && largest < 1e-5)) return domain.ticks.map((t) => formatPlain(t, format));
   const decimals = Math.max(0, ...domain.ticks.map((t) => decimalsFor(t)));
-  return domain.ticks.map((t) => formatFixed(t, decimals, format));
+  return domain.ticks.map((t) => (domain.absolute ? Math.abs(t) : t)).map((t) => (decimals ? formatFixed(t, decimals, format) : plain(t)));
 }

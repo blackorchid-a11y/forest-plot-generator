@@ -1,5 +1,6 @@
 import {
-  categorySize, type CategoryLayout, drawCategoryAxis, drawXAxis, drawYAxis, xAxisSize, type XAxisLayout, yAxisSize
+  categorySize, type CategoryLayout, drawCategoryAxis, drawRowsAxis, drawXAxis, drawYAxis, MIN_TITLE_LENGTH, type RowsLayout, rowsSize, xAxisOverhang, xAxisSize,
+  type XAxisLayout, yAxisSize, type YAxisLayout
 } from '../axis/draw';
 import { type Domain, type DomainRequest, makeScale, resolveDomain, type Scale } from '../axis/scale';
 import { layoutLegend, type LegendEntry, type LegendLayout, type LegendPosition } from '../legend';
@@ -24,15 +25,25 @@ export interface NumericAxis {
   target?: string;
   /** Wanted number of ticks; by default it depends on the axis length. */
   count?: number;
+  /** Highest value first: on the left of a horizontal axis (specificity), at the bottom of a vertical one (standard error). */
+  reversed?: boolean;
+  /** Tick labels without a minus sign, for bars that run both ways from a middle. */
+  absolute?: boolean;
 }
 
 export interface CategoricalAxis {
   kind: 'category';
   labels: string[];
+  /** Small second line under each label, such as "n = 24". */
+  sublabels?: string[];
   title: string;
   edit?: string;
   labelEdit?: (index: number) => string | undefined;
   target?: string;
+  /** Leave the axis line out, as when bars run both ways from a line of their own. */
+  hideLine?: boolean;
+  /** Vertical axes only: height of each row when the figure's height is free. */
+  rowHeight?: number;
 }
 
 export interface BelowPlot {
@@ -45,7 +56,8 @@ export interface BelowPlot {
 
 export interface FrameSpec {
   x: NumericAxis | CategoricalAxis;
-  y: NumericAxis;
+  /** Categories run from the top down. Only one of the two axes can have them. */
+  y: NumericAxis | CategoricalAxis;
   legend?: { entries: LegendEntry[]; position: LegendPosition };
   /** Drawn between the x axis and the notes, e.g. a risk table. */
   below?: BelowPlot;
@@ -59,23 +71,31 @@ export interface FrameSpec {
   marginRight?: number;
   /** Draw a full box instead of only the two axis lines. */
   boxed?: boolean;
-  /** Equal length on both axes, as ROC curves and agreement plots use. */
+  /** Equal length on both axes, as ROC curves use. */
   square?: boolean;
+  /** Longest side of a square plot in points, when the height is free. */
+  maxSide?: number;
   /** Keep the y title beside its axis when something else, such as the names in a risk table, widens the left margin. */
   titleBesideAxis?: boolean;
 }
 
 export interface Frame {
   plot: Rect;
-  /** Null for a category axis; use `centres` and `band`. */
+  /** Not meaningful for a category axis; use `centres` and `band`. */
   x: Scale;
   y: Scale;
   centres: number[];
   band: number;
+  /** Text size of the names on a category axis, below the usual one when there are many. */
+  categorySize: number;
+  /** Some of the names are shortened, or too small to read. */
+  namesCut: boolean;
   /** Grid lines, to draw before the data. */
   back: SceneNode[];
   /** Axes, titles, legend and notes, to draw after the data. */
   front: SceneNode[];
+  /** Where a legend inside the plotting area is, so that other text can avoid it. */
+  legendBox: Rect | null;
   insets: Insets;
   width: number;
   height: number;
@@ -96,28 +116,40 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
   const position = spec.legend?.position ?? 'none';
   const entries = position === 'none' ? [] : spec.legend?.entries ?? [];
   const inside = position.startsWith('inside');
-  const legend: LegendLayout = layoutLegend(entries, position === 'right' ? width * 0.4 : width * (inside ? 0.6 : 0.96), ctx, {
+  let legend: LegendLayout = layoutLegend(entries, position === 'right' ? width * 0.4 : width * (inside ? 0.6 : 0.96), ctx, {
     column: position === 'right' || inside
   });
 
-  const natural = Math.max(width * (spec.aspect ?? 0.72), 90) + (spec.below?.height ?? 0) + notesHeight;
-  const height = ctx.height ?? natural;
+  // A legend of many rows makes the panel taller, not the graph smaller.
+  const moreRows = position === 'top' || position === 'bottom' ? Math.max(0, legend.height - lineHeight(sizes.body) * 1.1) : 0;
+  const natural = Math.max(width * (spec.aspect ?? 0.72), 90) + (spec.below?.height ?? 0) + notesHeight + moreRows;
+  let height = ctx.height ?? natural;
 
   const min = ctx.minInsets ?? {};
   let top = Math.max(sizes.small * 0.6, spec.headroom ?? 0);
   if (position === 'top' && legend.height) top += legend.height + LEGEND_GAP;
   top = Math.max(top, min.top ?? 0);
-  let right = Math.max(sizes.small * 0.8, spec.marginRight ?? 0, spec.below?.right ?? 0);
-  if (position === 'right') right += legend.width + LEGEND_GAP * 2;
-  right = Math.max(right, min.right ?? 0);
+  const beside = position === 'right' ? legend.width + LEGEND_GAP * 2 : 0;
+  const leastRight = Math.max(sizes.small * 0.8, spec.marginRight ?? 0, spec.below?.right ?? 0);
+  let right = Math.max(leastRight + beside, min.right ?? 0);
 
   let left = Math.max(min.left ?? 0, spec.below?.left ?? 0, 20);
   let bottom = 30;
-  let yDomain!: Domain;
+  let yDomain: Domain | null = null;
   let xDomain: Domain | null = null;
   let xLayout!: XAxisLayout | CategoryLayout;
-  let yLayout!: ReturnType<typeof yAxisSize>;
+  let yLayout!: YAxisLayout | RowsLayout;
   let plot!: Rect;
+  let nearTitle = false;
+
+  /** Without a fixed height, long names, titles and legends make the panel taller; they never squeeze the graph flat. */
+  const freeHeight = (rows: { height: number; natural: boolean } | null): number => {
+    if (spec.square) return top + Math.max(24, Math.min(width - left - right, spec.maxSide ?? 300)) + bottom;
+    const { titleLines } = yLayout;
+    if (rows && !rows.natural) return top + bottom + Math.max(rows.height, titleLines.length ? MIN_TITLE_LENGTH : 24);
+    const title = titleLines.length > 2 ? measureText(spec.y.title, { family: style.font, size: sizes.body }) * 0.55 : 0;
+    return Math.max(natural, top + bottom + Math.max(Math.min(width * 0.4, 60), Math.min(title, width * 1.2), rows?.height ?? 0));
+  };
 
   // Axis sizes depend on the plot's size and the other way round. Three passes
   // are enough for the numbers to stop moving.
@@ -129,22 +161,38 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
       plotWidth = side;
       plotHeight = side;
     }
-    yDomain = resolveDomain({ ...spec.y.request, count: spec.y.count ?? Math.min(7, Math.max(2, Math.round(plotHeight / TICK_SPACING.y))) });
-    yLayout = yAxisSize(yDomain, spec.y.title, plotHeight, ctx);
+    let rows: { height: number; natural: boolean } | null = null;
+    if (spec.y.kind === 'number') {
+      const domain = resolveDomain({ ...spec.y.request, count: spec.y.count ?? Math.min(7, Math.max(2, Math.round(plotHeight / TICK_SPACING.y))) });
+      yDomain = spec.y.absolute ? { ...domain, absolute: true } : domain;
+      yLayout = yAxisSize(yDomain, spec.y.title, plotHeight, ctx);
+    } else {
+      const { labels, sublabels, title, rowHeight } = spec.y;
+      const layout = rowsSize(labels, plotHeight / Math.max(1, labels.length), title, plotHeight, width * 0.34, ctx, sublabels);
+      rows = { height: labels.length * Math.max(rowHeight ?? 0, layout.needed), natural: rowHeight === undefined };
+      yLayout = layout;
+    }
     let overhang = 0;
     if (spec.x.kind === 'number') {
-      xDomain = resolveDomain({ ...spec.x.request, count: spec.x.count ?? Math.min(9, Math.max(2, Math.round(plotWidth / TICK_SPACING.x))) });
+      const domain = resolveDomain({ ...spec.x.request, count: spec.x.count ?? Math.min(9, Math.max(2, Math.round(plotWidth / TICK_SPACING.x))) });
+      xDomain = spec.x.absolute ? { ...domain, absolute: true } : domain;
       xLayout = xAxisSize(spec.x.title, plotWidth, ctx);
+      const reach = xAxisOverhang(xDomain, plotWidth, ctx, spec.x.reversed);
+      overhang = reach.left;
+      right = Math.max(leastRight + beside, min.right ?? 0, reach.right + 1);
     } else {
       const band = plotWidth / Math.max(1, spec.x.labels.length);
-      const category = categorySize(spec.x.labels, band, spec.x.title, plotWidth, ctx);
+      const category = categorySize(spec.x.labels, band, spec.x.title, plotWidth, ctx, spec.x.sublabels, ctx.height === null ? Infinity : ctx.height * 0.36);
       overhang = Math.max(0, category.overhang - band / 2);
       xLayout = category;
     }
+    // Room for slanted names would otherwise part the title from its axis.
+    nearTitle = overhang > Math.max(yLayout.width + 1, min.left ?? 0);
     left = Math.max(yLayout.width + 1, overhang, min.left ?? 0, spec.below?.left ?? 0);
     bottom = xLayout.height + (spec.below?.height ?? 0) + notesHeight;
     if (position === 'bottom' && legend.height) bottom += legend.height + LEGEND_GAP;
     bottom = Math.max(bottom, min.bottom ?? 0);
+    if (ctx.height === null) height = freeHeight(rows);
     plotWidth = Math.max(width - left - right, 24);
     plotHeight = Math.max(height - top - bottom, 24);
     if (spec.square) {
@@ -155,16 +203,26 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
     }
   }
 
-  const y = makeScale(yDomain, plot.y + plot.height, plot.y);
-  const x = makeScale(xDomain ?? { type: 'linear', min: 0, max: 1, ticks: [] }, plot.x, plot.x + plot.width);
-  const count = spec.x.kind === 'category' ? spec.x.labels.length : 0;
-  const band = count ? plot.width / count : 0;
-  const centres = Array.from({ length: count }, (_, i) => plot.x + band * (i + 0.5));
+  // A height that was asked for grows only when it does not even hold the texts.
+  height = Math.max(height, top + bottom + 24);
+  if (inside && legend.width > plot.width - sizes.body) legend = layoutLegend(entries, plot.width - sizes.body, ctx, { column: true });
+  // A legend that is too large for its place in or beside the graph goes above it.
+  const tooLarge = inside ? legend.height > plot.height * 0.9 : position === 'right' && (legend.height > height - plot.y || width - left - right < width * 0.3);
+  if (tooLarge) return layoutFrame({ ...spec, legend: { entries, position: 'top' } }, ctx);
+
+  const none: Domain = { type: 'linear', min: 0, max: 1, ticks: [] };
+  const ends = (axis: FrameSpec['x'], from: number, to: number) => (axis.kind === 'number' && axis.reversed ? [to, from] as const : [from, to] as const);
+  const y = makeScale(yDomain ?? none, ...ends(spec.y, plot.y + plot.height, plot.y));
+  const x = makeScale(xDomain ?? none, ...ends(spec.x, plot.x, plot.x + plot.width));
+  const rows = spec.y.kind === 'category';
+  const count = spec.x.kind === 'category' ? spec.x.labels.length : spec.y.kind === 'category' ? spec.y.labels.length : 0;
+  const band = count ? (rows ? plot.height : plot.width) / count : 0;
+  const centres = Array.from({ length: count }, (_, i) => (rows ? plot.y : plot.x) + band * (i + 0.5));
   const base = plot.y + plot.height;
 
   const back: SceneNode[] = [];
   const gridLine = { stroke: '#DADDE1', strokeWidth: Math.max(0.35, style.axisWidth * 0.7) };
-  if (spec.y.grid) {
+  if (spec.y.kind === 'number' && spec.y.grid) {
     for (const t of y.ticks) back.push(line(plot.x, y.at(t), plot.x + plot.width, y.at(t), { ...gridLine, target: 'axis.y' }));
   }
   if (spec.x.kind === 'number' && spec.x.grid) {
@@ -177,17 +235,24 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
   }
   if (spec.x.kind === 'number') {
     front.push(...drawXAxis(x, base, xLayout as XAxisLayout, ctx, {
-      keep: spec.x.keep, edit: spec.x.edit, target: spec.x.target ?? 'axis.x'
+      keep: spec.x.keep, edit: spec.x.edit, target: spec.x.target ?? 'axis.x', page: width
     }));
   } else {
     front.push(...drawCategoryAxis(centres, plot.x, plot.x + plot.width, base, xLayout as CategoryLayout, ctx, {
-      edit: spec.x.edit, labelEdit: spec.x.labelEdit, target: spec.x.target ?? 'axis.x'
+      edit: spec.x.edit, labelEdit: spec.x.labelEdit, target: spec.x.target ?? 'axis.x', page: width, showLine: !spec.x.hideLine
     }));
   }
-  front.push(...drawYAxis(y, plot.x, yLayout, ctx, {
-    edit: spec.y.edit, target: spec.y.target ?? 'axis.y', titleX: spec.square || spec.titleBesideAxis ? undefined : 0
-  }));
+  if (spec.y.kind === 'number') {
+    front.push(...drawYAxis(y, plot.x, yLayout as YAxisLayout, ctx, {
+      edit: spec.y.edit, target: spec.y.target ?? 'axis.y', titleX: spec.square || spec.titleBesideAxis || nearTitle ? undefined : 0
+    }));
+  } else {
+    front.push(...drawRowsAxis(centres, plot.y, base, plot.x, yLayout as RowsLayout, ctx, {
+      edit: spec.y.edit, labelEdit: spec.y.labelEdit, target: spec.y.target ?? 'axis.y', showLine: !spec.y.hideLine
+    }));
+  }
 
+  let legendBox: Rect | null = null;
   let cursor = base + xLayout.height;
   if (spec.below) {
     front.push(...spec.below.draw(plot, cursor, xDomain ? x : null));
@@ -209,6 +274,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
     };
     const [dx, dy] = place[position];
     front.push(group(legend.nodes, { dx, dy: Math.max(0, dy), target: 'legend' }));
+    if (inside) legendBox = { x: dx, y: dy, width: legend.width, height: legend.height };
   }
   if (position === 'bottom' && legend.height) cursor += legend.height + LEGEND_GAP;
   noteLines.forEach((value, i) => {
@@ -216,8 +282,9 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
   });
 
   const insets = { left: plot.x, right: width - plot.x - plot.width, top: plot.y, bottom: height - base };
+  const names = 'size' in xLayout ? xLayout : 'size' in yLayout ? yLayout : null;
   return {
-    plot, x, y, centres, band, back, front, insets, width, height,
+    plot, x, y, centres, band, categorySize: names?.size ?? sizes.body, namesCut: names?.cut ?? false, back, front, legendBox, insets, width, height,
     finish: (data, unclipped = []) => ({
       width,
       height,
