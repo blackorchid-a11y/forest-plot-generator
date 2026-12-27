@@ -95,6 +95,14 @@ export function logTicks(min: number, max: number, count: number, reference?: nu
   });
 }
 
+/** Ticks at round numbers. An axis that does not end on ticks still gets two or three, or it could not be read. */
+function automaticTicks(low: number, high: number, count: number): number[] {
+  for (let wanted = count; ; wanted *= 1.3) {
+    const ticks = linearTicks(low, high, niceStep(high - low, wanted));
+    if (ticks.length >= Math.min(3, count) || wanted > 12) return ticks;
+  }
+}
+
 export interface DomainRequest {
   /** Data values that must be visible. */
   values: readonly number[];
@@ -180,7 +188,7 @@ export function resolveDomain(request: DomainRequest): Domain {
   const custom = asked.filter((t) => t >= low - 1e-12 && t <= high + 1e-12);
   const ticks = custom.length
     ? [...new Set(custom)].sort((a, b) => a - b)
-    : log ? logTicks(low, high, count, reference) : linearTicks(low, high, niceStep(high - low, count));
+    : log ? logTicks(low, high, count, reference) : automaticTicks(low, high, count);
   return { type: options.scale, min: low, max: high, ticks, ...(problem ? { problem } : {}) };
 }
 

@@ -2,7 +2,7 @@ import type { Domain } from '@core/axis/scale';
 import type { LayoutContext, PanelLayout } from '@core/chart/contract';
 import { type Frame, type FrameSpec, layoutFrame } from '@core/chart/frame';
 import { alongLine, type LabelRequest, placeLabels } from '@core/chart/pointLabels';
-import { resolveSeries, type Series, seriesLegend, seriesTarget } from '@core/chart/series';
+import { resolveSeries, type Series, seriesLegend } from '@core/chart/series';
 import { layoutFrameWithText, type Mark } from '@core/chart/statText';
 import { formatFixed } from '@core/format/numbers';
 import type { LegendEntry } from '@core/legend';
@@ -143,7 +143,7 @@ export function funnelLayout(result: FunnelResult, spec: FunnelSpec, ctx: Layout
     if (!x.contains(s.x) || !y.contains(height(s))) continue;
     const { color, shape } = seriesOf(s);
     points.push(marker(shape, x.at(s.x), y.at(height(s)), size, {
-      fill: color, fillOpacity: 0.85, stroke: '#FFFFFF', strokeWidth: 0.35, target: result.groups.length > 1 ? seriesTarget(s.group) : `row:${s.id}`
+      fill: color, fillOpacity: 0.85, stroke: '#FFFFFF', strokeWidth: 0.35, target: `row:${s.id}`
     }));
   }
 

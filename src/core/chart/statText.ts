@@ -1,3 +1,4 @@
+import { MIN_TITLE_LENGTH } from '../axis/draw';
 import { group, rect, text } from '../scene/build';
 import type { Rect, SceneNode } from '../scene/types';
 import { lineHeight, measureText, wrapText } from '../text/measure';
@@ -89,13 +90,16 @@ export function layoutFrameWithText(spec: FrameSpec, ctx: LayoutContext, { lines
   }
 
   // Above the plotting area the lines follow one another, in as few rows as fit.
-  const room = Math.max(60, (ctx.width - plot.x) * 0.97);
+  const beside = (ctx.width - plot.x) * 0.97;
+  const room = lines.some((l) => measureText(l, font) > beside) ? ctx.width * 0.97 : beside;
   const gap = sizes.body * 1.4;
   const items: { value: string; x: number; row: number }[] = [];
   let x = 0;
   let rows = 0;
   let widest = 0;
-  for (const value of lines.flatMap((l) => wrapText(l, font, room))) {
+  // "P = 0.03" stays in one piece when a line has to break.
+  const solid = (l: string) => (measureText(l, font) > room ? l.replace(/ (?=[=<>])|(?<=[=<>]) /g, '\u00A0') : l);
+  for (const value of lines.flatMap((l) => wrapText(solid(l), font, room))) {
     const width = measureText(value, font);
     if (items.length && x + width > room) {
       rows += 1;
@@ -107,9 +111,13 @@ export function layoutFrameWithText(spec: FrameSpec, ctx: LayoutContext, { lines
   }
   const height = (rows + 1) * row + sizes.body * 0.5;
   const natural = Math.max(ctx.width * (spec.aspect ?? 0.72), 90);
-  const raised = layoutFrame({ ...spec, headroom: (spec.headroom ?? 0) + height, aspect: (natural + height) / ctx.width }, ctx);
+  const raise = (by: number) => layoutFrame({ ...spec, headroom: (spec.headroom ?? 0) + by, aspect: (natural + by) / ctx.width }, ctx);
+  let raised = raise(height);
   const left = Math.max(0, Math.min(raised.plot.x, ctx.width - widest));
-  const top = raised.plot.y - height;
+  // The title of a very short y axis reaches above it, into text that starts further left.
+  const reach = left < raised.plot.x ? Math.max(0, (MIN_TITLE_LENGTH - raised.plot.height) / 2) : 0;
+  if (reach) raised = raise(height + reach);
+  const top = raised.plot.y - height - reach;
   return {
     frame: raised, box: null,
     nodes: [group(items.map((i) => text(left + i.x, top + row * (i.row + 0.78), i.value, sizes.body, { target })), { target })]

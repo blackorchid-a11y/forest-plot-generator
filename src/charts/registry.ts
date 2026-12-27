@@ -2,13 +2,15 @@ import { type AnyChart, CHART_TYPES, type ChartType, type GalleryEntry, type Pan
 import { type Dataset, datasetFromRoles, newId } from '@core/data/dataset';
 import { forest } from './forest';
 import { funnel } from './funnel';
+import { scatter } from './scatter';
 
 // Every graph the app knows. Adding one here is all it takes for it to appear
 // on the start screen; docs/adding-a-chart.md has the details.
 
 const modules: Partial<Record<ChartType, AnyChart>> = {
   forest,
-  funnel
+  funnel,
+  scatter
 };
 
 export const chartFor = (type: ChartType): AnyChart => {

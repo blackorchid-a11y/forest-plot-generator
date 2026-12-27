@@ -149,8 +149,11 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
     bottom = xLayout.height + (spec.below?.height ?? 0) + notesHeight;
     if (position === 'bottom' && legend.height) bottom += legend.height + LEGEND_GAP;
     bottom = Math.max(bottom, min.bottom ?? 0);
-    // Without a fixed height, long titles and legends never squeeze the graph flat.
-    if (ctx.height === null) height = Math.max(natural, top + bottom + Math.min(width * 0.4, 60));
+    // Without a fixed height, long titles and legends never squeeze the graph flat or narrow.
+    if (ctx.height === null) {
+      const title = yLayout.titleLines.length > 2 ? measureText(spec.y.title, { family: style.font, size: sizes.body }) * 0.55 : 0;
+      height = Math.max(height, natural, top + bottom + Math.max(Math.min(width * 0.4, 60), Math.min(title, width * 1.2)));
+    }
     plotWidth = Math.max(width - left - right, 24);
     plotHeight = Math.max(height - top - bottom, 24);
     if (spec.square) {
@@ -162,7 +165,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
   }
 
   // A legend that is too large for its place beside or inside the graph goes below it.
-  const tooLarge = position === 'right' ? legend.height > height - plot.y
+  const tooLarge = position === 'right' ? legend.height > height - plot.y || width - left - right < width * 0.3
     : inside && (legend.height > plot.height * 0.8 || legend.width > plot.width * 0.8);
   if (spec.legend && tooLarge) return layoutFrame({ ...spec, legend: { ...spec.legend, position: 'bottom' } }, ctx);
 

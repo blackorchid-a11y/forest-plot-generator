@@ -93,11 +93,14 @@ export interface YAxisLayout {
   titleLines: string[];
 }
 
+/** The title of a shorter y axis may be longer than the axis. */
+export const MIN_TITLE_LENGTH = 60;
+
 export function yAxisSize(domain: Domain, title: string, height: number, ctx: DrawContext): YAxisLayout {
   const { style, sizes } = ctx;
   const font = { family: style.font, size: sizes.small };
   const labelWidth = Math.max(0, ...tickLabels(domain, style.numbers).map((l) => measureText(l, font)));
-  const titleLines = title.trim() ? wrapText(title, { family: style.font, size: sizes.body }, Math.max(height, 60)) : [];
+  const titleLines = title.trim() ? wrapText(title, { family: style.font, size: sizes.body }, Math.max(height, MIN_TITLE_LENGTH)) : [];
   const titleWidth = titleLines.length ? TITLE_GAP + 1 + lineHeight(sizes.body) * titleLines.length : 0;
   return { width: style.tickLength + TICK_GAP + labelWidth + titleWidth, labelWidth, titleLines };
 }

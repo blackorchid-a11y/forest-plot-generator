@@ -32,7 +32,7 @@ interface Local {
 /** Exact degrees of freedom need n³ steps; beyond this many points they no longer change the interval. */
 const EXACT_LIMIT = 300;
 /** Beyond this many different x values the curve's spread is worked out at this many of them and interpolated. */
-const NODES = 800;
+const NODES = 640;
 
 export function fitLoess(xs: readonly number[], ys: readonly number[], { span = 0.75, degree = 2 }: { span?: number; degree?: 1 | 2 } = {}): LoessFit | null {
   const n = xs.length;
@@ -68,21 +68,22 @@ export function fitLoess(xs: readonly number[], ys: readonly number[], { span = 
       reach = Math.max(reach, Math.min(left, right) ** 2 * 1.002);
     }
     const h = Math.sqrt(reach) || 1;
-    const weight = (i: number) => {
-      const d = Math.abs(x[i]! - at) / h;
-      return d >= 1 ? 0 : (1 - d ** 3) ** 3;
-    };
     let [s0, s1, s2, s3, s4] = [0, 0, 0, 0, 0];
     const row = new Float64Array(to - from + 1);
+    // Written out because it runs millions of times for a few thousand points.
     for (let i = from; i <= to; i += 1) {
-      const w = weight(i);
       const u = (x[i]! - at) / h;
+      const d = u < 0 ? -u : u;
+      if (d >= 1) continue;
+      const c = 1 - d * d * d;
+      const w = c * c * c;
       row[i - from] = w;
+      const u2 = u * u;
       s0 += w;
       s1 += w * u;
-      s2 += w * u * u;
-      s3 += w * u ** 3;
-      s4 += w * u ** 4;
+      s2 += w * u2;
+      s3 += w * u2 * u;
+      s4 += w * u2 * u2;
     }
     // First row of the inverse of the local normal equations.
     let [a, b, c] = [0, 0, 0];
