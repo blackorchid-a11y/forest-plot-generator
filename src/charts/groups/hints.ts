@@ -21,7 +21,7 @@ export function testOptions(result: GroupsResult, spec: GroupsSpec): TestOption[
   const repeated = clustered ? pairing.groups || pairing.subgroups : pairing.groups;
   const raw = spec.input !== 'summary';
   const none: TestOption = { value: 'none', label: 'No test' };
-  const auto = (label: string): TestOption => ({ value: 'auto', label: `${label} (automatic)` });
+  const auto = (label: string): TestOption => ({ value: 'auto', label: 'Automatic', note: `${label}.` });
   if (clustered) {
     const anova = pairing.groups && pairing.subgroups ? 'Two-way repeated-measures ANOVA' : repeated ? 'Mixed ANOVA' : 'Two-way ANOVA';
     return [
@@ -67,7 +67,7 @@ export function adjustOptions(result: GroupsResult, spec: GroupsSpec): { value: 
   const base = subgroups.length > 1 || groups.length < 3 ? '' : pairing.groups ? (rank ? 'Conover’s test, ' : 'Paired t tests, ') : rank ? 'Dunn’s test, ' : 't tests, ';
   const automatic = joint && spec.compare !== 'chosen' ? joint : 'Holm';
   return [
-    { value: 'auto', label: `${automatic} (automatic)` },
+    { value: 'auto', label: 'Automatic', note: `${automatic}.` },
     ...(joint ? [{ value: 'joint' as const, label: joint, note: 'Made for exactly this set of comparisons.' }] : []),
     { value: 'holm', label: `${base}Holm`, note: 'Never weaker than Bonferroni.' },
     { value: 'bonferroni', label: `${base}Bonferroni`, note: 'Simple and strict.' },
