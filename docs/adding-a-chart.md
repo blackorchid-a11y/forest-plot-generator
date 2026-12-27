@@ -65,7 +65,10 @@ something has to give, wrap, thin out or drop it, and say so in `warnings`.
 Text may use `*italic*`, `^super^`, `~sub~` and `**bold**` (`core/text/rich.ts`);
 statistical symbols are italic (*P*, *n*, *r*).
 X-y graphs use `layoutFrame` (`core/chart/frame.ts`), which handles axes,
-titles, legend, notes, panel alignment and the space below the axis.
+titles, legend, notes, panel alignment and the space below the axis. It repeats
+until sizes settle, so what you pass must depend only on the width and height it
+gives you. Check what it had to give up and say so: `namesCut` (category names
+shortened), `categorySize` (their size), `legendMoved` (use `LEGEND_MOVED`).
 
 **Editing in the figure.** Give shapes a `target` (`axis.x`, `legend`,
 `series:<name>`, `row:<id>` or a name of your own, such as `roc.cutoff`): clicking
@@ -83,6 +86,10 @@ Hidden groups are left out of the drawing *and* the tests.
 clinician, not a statistician or a programmer. Controls say what they do
 ("Show the number at risk"), help lines say when to use it. No jargon without a
 gloss. Explain the choice between tests in one line where it is made.
+
+**Examples.** A card's `spec` holds settings that make this kind of graph and `wording`
+those that belong to the example only. With "Start with my data" the table gets
+the roles' own labels as headings; give a column a `blank` name if that reads badly.
 
 ## Tests
 

@@ -11,9 +11,17 @@ The app has been rebuilt from the ground up. It now makes nine kinds of medical 
 interface, the drawing, the statistics and the exports are all new.
 
 ### Added
-- **Eight more graph types** besides the forest plot: funnel plot, Kaplan-Meier and cumulative incidence, ROC curves,
-  group comparison (bars, boxes, violins, dots, before–after), category bars, time course, scatter with regression, and
-  Bland-Altman. Each calculates its own statistics and comes with example data.
+- **Eight more graph types** besides the forest plot. Each calculates its own statistics and comes with example data.
+  - *Funnel plot*: Egger, Begg, Harbord, Peters and PET-PEESE, trim-and-fill, and contours of significance.
+  - *Survival*: Kaplan-Meier, cumulative events and competing risks, number at risk, log-rank and Gray's tests, Cox and
+    Fine–Gray hazard ratios, medians, restricted mean survival and survival at chosen times.
+  - *ROC*: AUC with interval, DeLong comparison, partial AUC, confidence band, and cut-offs with sensitivity and specificity.
+  - *Group comparison*: bars, boxes, violins, dots and before–after lines, from single values or from means and SDs, with
+    parametric and rank tests, pairwise comparisons, brackets or letters.
+  - *Category bars*: grouped, stacked and centred bars from counts or from one row per patient, with intervals, tests and effect sizes.
+  - *Time course*: means, medians or single lines, tests at each time, repeated-measures ANOVA, change from baseline and area under the curve.
+  - *Scatter*: correlation, linear, quadratic and smooth fits, groups, bubbles, and Deming or Passing–Bablok regression.
+  - *Bland-Altman*: limits of agreement with intervals, ratios or percentages, changing bias, repeated measurements, and concordance.
 - **Forest plots from raw data**: events and totals (OR, RR, risk difference, Peto) or means and SDs (mean and standardised
   difference), as well as published estimates. Inverse-variance, Mantel-Haenszel and Peto fixed effects; REML,
   DerSimonian-Laird and Paule-Mandel random effects; Hartung-Knapp intervals, prediction interval, subgroup totals

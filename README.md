@@ -11,14 +11,14 @@ It works without an internet connection, and your data never leaves your compute
 | Graph | For |
 |---|---|
 | **Forest plot** | Meta-analysis from events, from means or from published estimates; risk factors and regression results; trial subgroups |
-| **Funnel plot** | Small-study effects and publication bias |
-| **Kaplan-Meier curve** | Survival and time to event, with the number at risk; cumulative incidence with competing risks |
-| **ROC curve** | How well a test or model discriminates, and comparing several |
-| **Group comparison** | Bars, boxes, violins, dots, and before–after lines, with the right test for the data |
-| **Category bars** | Percentages and counts, grouped or stacked |
-| **Time course** | Means or medians over time, by group |
-| **Scatter plot** | Correlation and regression |
-| **Bland-Altman plot** | Agreement between two methods |
+| **Funnel plot** | Small-study effects and publication bias: Egger, Begg, Harbord and Peters tests, trim-and-fill, significance contours |
+| **Kaplan-Meier curve** | Survival and time to event, with the number at risk, log-rank test, hazard ratio and medians; cumulative incidence with competing risks |
+| **ROC curve** | How well a test or model discriminates, the best cut-off, and comparing several (DeLong) |
+| **Group comparison** | Bars, boxes, violins, dots, and before–after lines, with tests between groups |
+| **Category bars** | Percentages and counts, grouped or stacked, including ordered scales and survey answers |
+| **Time course** | Means or medians over time, by group, with tests at each time and repeated-measures analysis |
+| **Scatter plot** | Correlation, regression, smooth curves, bubbles, and method comparison (Deming, Passing–Bablok) |
+| **Bland-Altman plot** | Agreement between two methods, with one or several measurements per person |
 
 Each comes with example data. Every number the app calculates is in the *Results* tab,
 with a methods sentence and a figure legend to copy into your manuscript.
