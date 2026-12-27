@@ -21,7 +21,7 @@ export function fittingTicks(scale: Scale, ctx: DrawContext, keep?: number): { v
     const half = measureText(label, font) / 2;
     const at = scale.at(value);
     return { value, label, left: at - half, right: at + half };
-  });
+  }).sort((a, b) => a.left - b.left);
   const gap = ctx.sizes.small * 0.45;
   const crowded = items.some((item, i) => i > 0 && item.left < items[i - 1]!.right + gap);
   if (!crowded) return items;

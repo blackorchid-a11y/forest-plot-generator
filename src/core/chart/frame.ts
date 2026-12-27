@@ -24,6 +24,8 @@ export interface NumericAxis {
   target?: string;
   /** Wanted number of ticks; by default it depends on the axis length. */
   count?: number;
+  /** Highest value on the left, as for specificity. Horizontal axes only. */
+  reversed?: boolean;
 }
 
 export interface CategoricalAxis {
@@ -59,8 +61,10 @@ export interface FrameSpec {
   marginRight?: number;
   /** Draw a full box instead of only the two axis lines. */
   boxed?: boolean;
-  /** Equal length on both axes, as ROC curves and agreement plots use. */
+  /** Equal length on both axes, as ROC curves use. */
   square?: boolean;
+  /** Longest side of a square plot in points, when the height is free. */
+  maxSide?: number;
 }
 
 export interface Frame {
@@ -99,7 +103,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
   });
 
   const natural = Math.max(width * (spec.aspect ?? 0.72), 90) + (spec.below?.height ?? 0) + notesHeight;
-  const height = ctx.height ?? natural;
+  let height = ctx.height ?? natural;
 
   const min = ctx.minInsets ?? {};
   let top = Math.max(sizes.small * 0.6, spec.headroom ?? 0);
@@ -143,6 +147,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
     bottom = xLayout.height + (spec.below?.height ?? 0) + notesHeight;
     if (position === 'bottom' && legend.height) bottom += legend.height + LEGEND_GAP;
     bottom = Math.max(bottom, min.bottom ?? 0);
+    if (spec.square && ctx.height === null) height = top + Math.max(24, Math.min(width - left - right, spec.maxSide ?? 300)) + bottom;
     plotWidth = Math.max(width - left - right, 24);
     plotHeight = Math.max(height - top - bottom, 24);
     if (spec.square) {
@@ -154,7 +159,9 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
   }
 
   const y = makeScale(yDomain, plot.y + plot.height, plot.y);
-  const x = makeScale(xDomain ?? { type: 'linear', min: 0, max: 1, ticks: [] }, plot.x, plot.x + plot.width);
+  const ends = [plot.x, plot.x + plot.width] as const;
+  const [from, to] = spec.x.kind === 'number' && spec.x.reversed ? [ends[1], ends[0]] : ends;
+  const x = makeScale(xDomain ?? { type: 'linear', min: 0, max: 1, ticks: [] }, from, to);
   const count = spec.x.kind === 'category' ? spec.x.labels.length : 0;
   const band = count ? plot.width / count : 0;
   const centres = Array.from({ length: count }, (_, i) => plot.x + band * (i + 0.5));
