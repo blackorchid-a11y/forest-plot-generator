@@ -21,11 +21,11 @@ export function testOptions(result: GroupsResult, spec: GroupsSpec): TestOption[
   const repeated = clustered ? pairing.groups || pairing.subgroups : pairing.groups;
   const raw = spec.input !== 'summary';
   const none: TestOption = { value: 'none', label: 'No test' };
-  const auto = (label: string): TestOption => ({ value: 'auto', label: `Automatic: ${label}` });
+  const auto = (label: string): TestOption => ({ value: 'auto', label: `${label} (automatic)` });
   if (clustered) {
     const anova = pairing.groups && pairing.subgroups ? 'Two-way repeated-measures ANOVA' : repeated ? 'Mixed ANOVA' : 'Two-way ANOVA';
     return [
-      auto(anova.replace(/^[A-Z]/, (c) => c.toLowerCase())),
+      auto(anova),
       ...(repeated ? [] : [
         { value: 'pooled' as const, label: `${anova}, equal spread`, note: 'Comparisons use Student’s t test with the pooled SD of all groups.' },
         { value: 'welch' as const, label: `${anova}, unequal spread`, note: 'Comparisons use Welch’s t test, which allows different SDs.' }
@@ -35,13 +35,13 @@ export function testOptions(result: GroupsResult, spec: GroupsSpec): TestOption[
   }
   if (repeated) {
     return [
-      auto(several ? 'repeated-measures ANOVA' : 'paired t test'),
+      auto(several ? 'Repeated-measures ANOVA' : 'Paired t test'),
       several ? { value: 'rank', label: 'Friedman test', note: 'For ordinal values or odd distributions.' }
         : { value: 'rank', label: 'Wilcoxon signed-rank test', note: 'For skewed changes or ordinal values.' }, none
     ];
   }
   return [
-    auto(several ? 'one-way ANOVA' : 'Welch’s t test'),
+    auto(several ? 'One-way ANOVA' : 'Welch’s t test'),
     ...(several ? [
       { value: 'pooled' as const, label: 'One-way ANOVA', note: 'Compares means; assumes similar spread in all groups.' },
       { value: 'welch' as const, label: 'Welch’s ANOVA', note: 'Compares means and allows different spread.' },
@@ -67,7 +67,7 @@ export function adjustOptions(result: GroupsResult, spec: GroupsSpec): { value: 
   const base = subgroups.length > 1 || groups.length < 3 ? '' : pairing.groups ? (rank ? 'Conover’s test, ' : 'Paired t tests, ') : rank ? 'Dunn’s test, ' : 't tests, ';
   const automatic = joint && spec.compare !== 'chosen' ? joint : 'Holm';
   return [
-    { value: 'auto', label: `Automatic: ${automatic}` },
+    { value: 'auto', label: `${automatic} (automatic)` },
     ...(joint ? [{ value: 'joint' as const, label: joint, note: 'Made for exactly this set of comparisons.' }] : []),
     { value: 'holm', label: `${base}Holm`, note: 'Never weaker than Bonferroni.' },
     { value: 'bonferroni', label: `${base}Bonferroni`, note: 'Simple and strict.' },

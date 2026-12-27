@@ -1,3 +1,5 @@
+import { CENTRES } from '@charts/shared/centre';
+import { SPREADS } from '@charts/shared/reading';
 import { seriesField } from '@core/chart/series';
 import type { RoleDef } from '@core/data/dataset';
 import { LEGEND_POSITIONS } from '@core/legend';
@@ -5,10 +7,6 @@ import { axisField, bool, type Infer, list, num, object, oneOf, optionalColor, o
 
 export const INPUTS = ['long', 'wide', 'summary'] as const;
 export const DISPLAYS = ['bar', 'box', 'violin', 'dots', 'mean', 'lines'] as const;
-/** The spread that comes with a published mean. */
-export const SPREADS = ['sd', 'sem', 'ci'] as const;
-/** What is shown for a group: its centre and the error bars around it. */
-export const CENTRES = ['meanSd', 'meanSem', 'meanCi', 'mean', 'medianIqr', 'medianRange', 'median', 'none'] as const;
 /**
  * Families of tests. Each has a version for two groups, for more, and for
  * paired data, so the choice holds when groups are added or hidden.
@@ -19,7 +17,6 @@ export const ADJUSTS = ['auto', 'joint', 'holm', 'bonferroni', 'none'] as const;
 
 export type GroupsInput = (typeof INPUTS)[number];
 export type Display = (typeof DISPLAYS)[number];
-export type Centre = (typeof CENTRES)[number];
 export type TestFamily = (typeof TESTS)[number];
 export type Adjust = (typeof ADJUSTS)[number];
 

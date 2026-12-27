@@ -1,13 +1,13 @@
+import { type CellSummary, type Centre, NEEDS_VALUES, summariseCell, valueDecimals } from '@charts/shared/centre';
 import type { BaseResult, Issue } from '@core/chart/contract';
 import type { TableView } from '@core/data/dataset';
-import { type Moments, momentsOf } from '@core/stats/compare';
 import { kernelDensity, ruleOfThumb, sheatherJones } from '@core/stats/density';
 import { shapiroWilk } from '@core/stats/shapiro';
-import { ascending, type Interval, meanInterval, quantile } from '@core/stats/summary';
+import { ascending, quantile } from '@core/stats/summary';
 import { type Analysis, analyse, noAnalysis } from './analysis';
 import { type Cell, type GroupsData, readGroups } from './data';
 import { findPairs, type Pairing } from './pairing';
-import type { Centre, Display, GroupsSpec } from './spec';
+import type { Display, GroupsSpec } from './spec';
 
 export interface Box {
   low: number;
@@ -24,17 +24,7 @@ export interface Violin {
   bandwidth: number;
 }
 
-export interface CellResult extends Cell {
-  n: number;
-  /** On the scale of the values; null when nothing is known. */
-  moments: Moments | null;
-  interval: Interval | null;
-  /** Geometric mean, geometric SD (a factor) and interval. */
-  geometric: { mean: number; sd: number; low: number; high: number } | null;
-  /** Smallest, quartiles and largest. */
-  five: readonly [number, number, number, number, number] | null;
-  /** What the figure shows: a centre and, unless there is no spread, error bars. */
-  shown: { value: number; low: number | null; high: number | null } | null;
+export interface CellResult extends Cell, CellSummary {
   box: Box | null;
   violin: Violin | null;
   normality: { w: number; p: number } | null;
@@ -61,9 +51,6 @@ export interface GroupsResult extends BaseResult, Omit<GroupsData, 'cells'> {
 const NAMES: Record<Display, string> = {
   bar: 'A bar chart', box: 'A box plot', violin: 'A violin plot', dots: 'A dot plot', mean: 'A plot of means', lines: 'A before-and-after plot'
 };
-/** Centres that need the individual values. */
-const NEEDS_VALUES: Centre[] = ['medianIqr', 'medianRange', 'median'];
-
 export function groupsCompute(table: TableView, spec: GroupsSpec): GroupsResult {
   const issues: Issue[] = [];
   const data = readGroups(table, spec, issues);
@@ -95,57 +82,23 @@ export function groupsCompute(table: TableView, spec: GroupsSpec): GroupsResult 
   if (display === 'lines' && !result.pairing.groups && !result.pairing.subgroups) result.display = 'dots';
   result.cells = data.cells.map((cell) => summarise(cell, spec, result));
   result.analysis = analyse(data, result.pairing, spec, geometric, issues);
-  result.valueDecimals = spec.decimals ?? valueDecimals(result);
+  result.valueDecimals = spec.decimals ?? valueDecimals(result.cells.map((c) => c.moments?.sd ?? NaN), result.decimals);
   remark(result, spec);
   return result;
 }
 
 function summarise(cell: Cell, spec: GroupsSpec, { geometric, display, centre }: GroupsResult): CellResult {
   const values = cell.values.map((v) => v.value);
-  const out: CellResult = {
-    ...cell, n: cell.typed ? cell.typed.n : values.length, moments: cell.typed, interval: null, geometric: null, five: null, shown: null, box: null,
-    violin: null, normality: null
-  };
-  if (values.length) out.moments = momentsOf(values);
-  const m = out.moments;
-  if (!m) return out;
-  if (m.n > 1 && m.sd >= 0) out.interval = meanInterval(m.mean, m.sd, m.n, spec.level);
-
-  const log = spec.y.scale === 'log';
-  const f = log ? Math.log : (v: number) => v;
-  const back = log ? Math.exp : (v: number) => v;
-  let sorted: number[] = [];
-  if (values.length) {
-    sorted = ascending(values.map(f));
-    const logs = geometric ? momentsOf(sorted) : null;
-    if (logs) {
-      const { low, high } = meanInterval(logs.mean, logs.sd, logs.n, spec.level);
-      out.geometric = { mean: Math.exp(logs.mean), sd: Math.exp(logs.sd), low: Math.exp(low), high: Math.exp(high) };
-    }
-    out.five = [0, 0.25, 0.5, 0.75, 1].map((p) => quantile(values, p)) as unknown as CellResult['five'];
-    out.normality = shapiroWilk(geometric ? sorted : values);
-  }
-  out.shown = centreOf(out, centre);
+  const out: CellResult = { ...cell, ...summariseCell(values, cell.typed, { geometric, centre, level: spec.level }), box: null, violin: null, normality: null };
+  if (!values.length) return out;
   // Quartiles and curves are worked out on the scale of the axis, so that they look right on it.
+  const log = spec.y.scale === 'log';
+  const back = log ? Math.exp : (v: number) => v;
+  const sorted = ascending(log ? values.map(Math.log) : values);
+  out.normality = shapiroWilk(geometric ? sorted : values);
   if (display === 'box' || (display === 'violin' && spec.inner !== 'none')) out.box = boxOf(sorted, spec.whiskers, back);
   if (display === 'violin') out.violin = violinOf(sorted, spec, back);
   return out;
-}
-
-function centreOf(cell: CellResult, centre: Centre): CellResult['shown'] {
-  const { moments: m, geometric: g, five, interval } = cell;
-  if (!m || centre === 'none') return null;
-  if (centre === 'median' || centre === 'medianIqr' || centre === 'medianRange') {
-    if (!five) return null;
-    const [low, high] = centre === 'median' ? [null, null] : centre === 'medianIqr' ? [five[1], five[3]] : [five[0], five[4]];
-    return { value: five[2], low, high };
-  }
-  const value = g ? g.mean : m.mean;
-  if (centre === 'mean' || !(m.n > 1 || m.sd >= 0) || Number.isNaN(m.sd)) return { value, low: null, high: null };
-  if (centre === 'meanCi') return { value, low: g ? g.low : interval?.low ?? null, high: g ? g.high : interval?.high ?? null };
-  const by = centre === 'meanSem' ? 1 / Math.sqrt(m.n) : 1;
-  if (Number.isNaN(by)) return { value, low: null, high: null };
-  return g ? { value, low: g.mean / g.sd ** by, high: g.mean * g.sd ** by } : { value, low: m.mean - m.sd * by, high: m.mean + m.sd * by };
 }
 
 function boxOf(sorted: readonly number[], whiskers: GroupsSpec['whiskers'], back: (v: number) => number): Box | null {
@@ -176,13 +129,6 @@ function violinOf(sorted: readonly number[], spec: GroupsSpec, back: (v: number)
   const to = sorted.at(-1)! + beyond;
   const at = Array.from({ length: GRID }, (_, i) => from + ((to - from) * i) / (GRID - 1));
   return { at: at.map(back), density: kernelDensity(sorted, bandwidth, at), bandwidth };
-}
-
-/** One decimal more than was typed, but no more than three figures of the spread. */
-function valueDecimals(result: GroupsResult): number {
-  const spreads = result.cells.map((c) => c.moments?.sd ?? NaN).filter((v) => v > 0);
-  const useful = spreads.length ? 2 - Math.floor(Math.log10(Math.min(...spreads))) : 2;
-  return Math.max(0, Math.min(6, useful, result.decimals + 1));
 }
 
 /** Things a careful reader would want to be told. */

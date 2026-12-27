@@ -1,7 +1,7 @@
+import { lower, thresholdText } from '@charts/shared/wording';
 import { formatFixed, type NumberFormat } from '@core/format/numbers';
 import type { GroupsResult } from './compute';
 import type { GroupsSpec } from './spec';
-import { limitText, lower } from './wording';
 
 // The paragraph for the statistical methods section.
 
@@ -56,7 +56,7 @@ export function groupsMethods(result: GroupsResult, spec: GroupsSpec, control: s
       conover: `${who} with Conover’s test${adjusted}.`
     }[method]);
     if (complete?.dropped) out.push(`${complete.dropped} ${complete.dropped === 1 ? 'subject' : 'subjects'} with missing values ${complete.dropped === 1 ? 'was' : 'were'} left out of the paired analysis.`);
-    out.push(`Tests were two-sided, and ${limitText('<', Number((1 - spec.level).toFixed(2)), format)} was considered significant.`);
+    out.push(`Tests were two-sided, and ${thresholdText(spec.level, format)} was considered significant.`);
     if (comparisons.some((c) => c.low !== null)) out.push(`Estimates are given with ${percent}% confidence intervals.`);
   }
   if (result.display === 'violin' && result.cells.some((c) => c.violin)) {

@@ -1,6 +1,8 @@
 import { X } from 'lucide-react';
 import { useState } from 'react';
 import type { InspectorProps } from '@charts/inspector';
+import type { Centre } from '@charts/shared/centre';
+import { lower } from '@charts/shared/wording';
 import { resolveSeries } from '@core/chart/series';
 import { LEGEND_POSITIONS } from '@core/legend';
 import { seriesColor } from '@core/style';
@@ -11,8 +13,8 @@ import {
 import type { GroupsResult } from './compute';
 import { adjustOptions, assumptionHint, testOptions } from './hints';
 import { linesKeepColor } from './lines';
-import type { Centre, Display, GroupsSpec } from './spec';
-import { lettered, lower, methodName, OVERALL_NAMES } from './wording';
+import type { Display, GroupsSpec } from './spec';
+import { lettered, methodName, OVERALL_NAMES } from './wording';
 
 type Props = InspectorProps<GroupsSpec, GroupsResult>;
 type Part = Pick<Props, 'spec' | 'set' | 'result'>;
@@ -44,7 +46,7 @@ const CENTRES: { value: Centre; label: string; note?: string }[] = [
 
 const LEVELS = [{ value: 0.9, label: '90%' }, { value: 0.95, label: '95%' }, { value: 0.99, label: '99%' }] as const;
 
-export function GroupsInspector({ spec, set, result, style }: Props) {
+export function GroupsInspector({ spec, set, result, style, mapping }: Props) {
   const raw = spec.input !== 'summary';
   const { clustered, display } = result;
   const swarms = raw && (display === 'dots' || (spec.points && display !== 'lines'));
@@ -59,13 +61,14 @@ export function GroupsInspector({ spec, set, result, style }: Props) {
             options={[{ value: 'sd', label: 'SD' }, { value: 'sem', label: 'SEM' }, { value: 'ci', label: 'CI' }]}
             help={spec.spread === 'ci' ? 'The interval is taken to be at the level set below.' : undefined} />
         )}
-        {raw && (
+        {raw && (spec.input === 'wide' || Boolean(mapping.id?.length)) && (
           <ChoiceField label="Same subjects" value={spec.paired} onChange={(paired) => set({ paired })}
-            options={[{ value: 'auto', label: 'Automatic' }, { value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]}
+            options={[{ value: 'auto', label: 'Auto' }, { value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]}
             help={result.pairing.groups || result.pairing.subgroups ? `The same subjects appear in several ${
               [result.pairing.groups ? 'groups' : '', result.pairing.subgroups ? 'subgroups' : ''].filter(Boolean).join(' and several ')
             }, so tests are paired. If the same numbers stand for different people, choose “No”.`
-              : 'Automatic: paired when the column with the subjects names the same ones in several groups.'} />
+              : spec.input === 'wide' && !mapping.id?.length ? 'Choose “Yes” when every row is one subject, measured in each group.'
+                : 'Auto: tests are paired when the same subject is found in several groups.'} />
         )}
       </Section>
 
@@ -81,8 +84,10 @@ export function GroupsInspector({ spec, set, result, style }: Props) {
                 ...(display === 'dots' || display === 'lines' ? [{ value: 'none' as const, label: 'Nothing' }] : [])
               ]} onChange={(centre) => set({ centre })} />
             {!['mean', 'median', 'none'].includes(result.centre) && (
-              <ChoiceField label="Error bars" value={spec.errors} onChange={(errors) => set({ errors })}
-                options={[{ value: 'auto', label: 'Automatic' }, { value: 'both', label: 'Both ways' }, { value: 'up', label: 'Outwards' }]} />
+              <SelectField label="Error bars" value={spec.errors} onChange={(errors) => set({ errors })} options={[
+                { value: 'auto', label: 'Automatic', note: 'Outwards on solid bars, otherwise in both directions.' },
+                { value: 'both', label: 'In both directions' }, { value: 'up', label: 'Outwards only' }
+              ]} />
             )}
           </>
         )}

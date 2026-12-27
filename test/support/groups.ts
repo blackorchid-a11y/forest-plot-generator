@@ -1,4 +1,5 @@
-import { ADJUSTS, CENTRES, DISPLAYS, type GroupsSpec, TESTS } from '@charts/groups/spec';
+import { ADJUSTS, DISPLAYS, type GroupsSpec, TESTS } from '@charts/groups/spec';
+import { CENTRES } from '@charts/shared/centre';
 import { LEGEND_POSITIONS } from '@core/legend';
 import { DEFAULT_STYLE } from '@core/style';
 import type { random } from './figures';

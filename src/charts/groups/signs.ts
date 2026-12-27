@@ -1,3 +1,4 @@
+import { isSignificant } from '@charts/shared/wording';
 import type { LayoutContext } from '@core/chart/contract';
 import type { Frame } from '@core/chart/frame';
 import { layoutLegend, type LegendEntry } from '@core/legend';
@@ -10,7 +11,7 @@ import type { CellResult, GroupsResult } from './compute';
 import { letters } from './letters';
 import type { Pen, Slot } from './marks';
 import type { GroupsSpec } from './spec';
-import { bracketed, bracketText, isSignificant, lettered } from './wording';
+import { bracketed, bracketText, lettered } from './wording';
 
 // The signs that say which groups differ: brackets with a P value or stars, or
 // letters. First their room is worked out, as it decides the size of the plot,
@@ -61,7 +62,7 @@ export function makeSigns(result: GroupsResult, spec: GroupsSpec, ctx: LayoutCon
   const small = { family: style.font, size: sizes.small };
   const wanted = bracketed(result.analysis, spec);
   const labels = wanted.map((c) => bracketText(c.p, spec, style.numbers));
-  const own = lettered(result.analysis, spec) ? letters(cells.length, result.analysis.comparisons, (c) => isSignificant(c.p, spec)) : null;
+  const own = lettered(result.analysis, spec) ? letters(cells.length, result.analysis.comparisons, (c) => isSignificant(c.p, spec.level)) : null;
   const letterGap = sizes.body * 0.35;
   const tick = style.tickLength * 0.85;
   /** Space above the highest sign, more when a legend follows. */

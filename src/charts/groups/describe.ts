@@ -1,3 +1,5 @@
+import { centreText } from '@charts/shared/centre';
+import { formatDf, limitText, lower, starKey, thresholdText } from '@charts/shared/wording';
 import type { Description, LayoutContext, StatTable } from '@core/chart/contract';
 import {
   formatCount, formatEstimate, formatFixed, formatInterval, formatPLabel, formatPValue, type NumberFormat
@@ -7,13 +9,8 @@ import type { Comparison } from './analysis';
 import type { CellResult, GroupsResult } from './compute';
 import { type Looks, looksOf, valueTitle } from './layout';
 import { groupsMethods } from './methods';
-import type { Centre, GroupsSpec } from './spec';
-import { bracketed, lettered, limitText, lower, METHOD_NAMES, methodName, OVERALL_NAMES, starKey, termName } from './wording';
-
-const CENTRE_TEXT: Record<Centre, string> = {
-  meanSd: 'mean and standard deviation', meanSem: 'mean and standard error', meanCi: 'mean and # confidence interval', mean: 'mean',
-  medianIqr: 'median and interquartile range', medianRange: 'median and range', median: 'median', none: ''
-};
+import type { GroupsSpec } from './spec';
+import { bracketed, lettered, METHOD_NAMES, methodName, OVERALL_NAMES, termName } from './wording';
 
 export function groupsDescribe(result: GroupsResult, spec: GroupsSpec, ctx: Pick<LayoutContext, 'style'>): Description {
   const format = ctx.style.numbers;
@@ -82,7 +79,7 @@ function testTables(result: GroupsResult, spec: GroupsSpec, looks: Looks, format
   const { overall, method, comparisons, adjust } = result.analysis;
   const percent = Math.round(spec.level * 100);
   const tables: StatTable[] = [];
-  const df = (v: number) => formatFixed(v, Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 2, format);
+  const df = (v: number) => formatDf(v, 2, format);
   if (overall) {
     const ranks = overall.terms[0]!.df2 === null;
     const epsilon = overall.terms.some((t) => t.epsilon);
@@ -149,11 +146,10 @@ function checkTables(result: GroupsResult, spec: GroupsSpec, looks: Looks, forma
 
 function legendText(result: GroupsResult, spec: GroupsSpec, drawn: readonly CellResult[], looks: Looks, format: NumberFormat): string {
   const { display, centre } = result;
-  const percent = Math.round(spec.level * 100);
   const title = plainText(valueTitle(result, spec)).trim();
   const by = `${result.groups.length > 1 ? ` by ${lower(result.factors.groups)}` : ''}${result.clustered ? ` and ${lower(result.factors.subgroups)}` : ''}`;
   const out = [`${title ? title[0]!.toUpperCase() + title.slice(1) : 'Values'}${by}.`];
-  const middle = CENTRE_TEXT[centre].replace('#', `${percent}%`).replace('mean', result.geometric && centre.startsWith('mean') ? 'geometric mean' : 'mean');
+  const middle = centreText(centre, result.geometric, spec.level);
   const bars = result.cells.some((c) => c.shown?.low !== null && c.shown);
   if (display === 'bar' || display === 'mean') out.push(`${display === 'bar' ? 'Bars' : 'Markers'}${bars && middle.includes(' and ') ? ' and error bars' : ''} show the ${middle}.`);
   if (display === 'box') {
@@ -181,9 +177,9 @@ function legendText(result: GroupsResult, spec: GroupsSpec, drawn: readonly Cell
     if (shown.length && shown.length < comparisons.length) out.push('Only significant differences are marked.');
     if (lettered(result.analysis, spec)) {
       const where = result.clustered ? `Within each ${lower(result.factors[spec.within === 'subgroups' ? 'groups' : 'subgroups'])}, groups` : 'Groups';
-      out.push(`${where} that share no letter differ significantly (${limitText('<', Number((1 - spec.level).toFixed(2)), format)}).`);
+      out.push(`${where} that share no letter differ significantly (${thresholdText(spec.level, format)}).`);
     }
-    if (shown.length && spec.bracketLabel === 'stars') out.push(`${starKey(format)}.`);
+    if (shown.length && spec.bracketLabel === 'stars') out.push(`ns, not significant (${limitText('≥', 0.05, format)}); ${starKey(format)}.`);
   }
   if (method && overall && /ANOVA/.test(OVERALL_NAMES[overall.id])) out.push('ANOVA, analysis of variance.');
   return out.join(' ');
