@@ -8,7 +8,7 @@ import { type SurvivalSpec, type TimeUnit, unitFactor, unitInHeading } from './s
 
 // From table rows to patients: times, what the event codes mean, and groups.
 
-export type Meaning = 'event' | 'censored' | 'unknown';
+type Meaning = 'event' | 'censored' | 'unknown';
 
 /** One value found in the event column. */
 export interface EventCode {

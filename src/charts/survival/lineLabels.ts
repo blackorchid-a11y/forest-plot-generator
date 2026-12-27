@@ -15,6 +15,8 @@ export interface LineLabel {
   /** End of the curve. */
   x: number;
   y: number;
+  /** The curve left the plot at the top or bottom, so there is no end to point at. */
+  gone: boolean;
 }
 
 export interface LabelMargin {
@@ -91,7 +93,7 @@ export function drawLabels(labels: readonly LineLabel[], plot: Rect, margin: Lab
     const out: SceneNode[] = [];
     // A thin line shows the way when the name is not right beside the end.
     const gap = plot.x + plot.width - l.x;
-    if (gap > plot.width * 0.05 || Math.abs(centre - l.y) > step * 0.55) {
+    if (!l.gone && (gap > plot.width * 0.05 || Math.abs(centre - l.y) > step * 0.55)) {
       out.push(line(Math.min(l.x + 1.5, x - 3), l.y, x - 2, centre, { stroke: l.color, strokeWidth: Math.max(style.axisWidth * 0.7, 0.35), dash: gap > plot.width * 0.05 ? [1, 1.8] : undefined, target: l.target }));
     }
     const color = contrast(l.color, '#FFFFFF') >= 4 ? l.color : undefined;

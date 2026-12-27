@@ -7,7 +7,7 @@ import type { SurvivalResult } from './compute';
 import { type Canvas, censorMarks, type Curve, curvesOf, highestValue, intervalShapes, outline, shownCauses, shownGroups } from './curves';
 import { drawLabels, type LineLabel } from './lineLabels';
 import { atCorner, findPlace, occupancy, type Occupancy, type Placed } from './placement';
-import { LEAST_HEIGHT, legendArea, planFrame } from './plan';
+import { legendArea, planFrame } from './plan';
 import type { Corner, SurvivalSpec } from './spec';
 import { blockNotes, isEmpty, measureBlock, type MeasuredBlock, statsBlock, usedTimes } from './statsBlock';
 import { medianName } from './wording';
@@ -44,7 +44,7 @@ export function survivalLayout(result: SurvivalResult, spec: SurvivalSpec, ctx: 
   if (place?.covers) warnings.push('The results cover part of a curve. Choose another corner, “Automatic” or “Under the graph”.');
   if (!place && !isEmpty(block)) {
     const noted = plan.withNotes(blockNotes(block));
-    if (ctx.height === null || noted.plot.height >= LEAST_HEIGHT) frame = noted;
+    if (ctx.height === null || noted.plot.height >= plan.least) frame = noted;
     else warnings.push('There is no room for the results. Make the graph taller, or show fewer of them.');
   }
 
@@ -99,7 +99,8 @@ function lineEnd(curve: Curve, canvas: Canvas, plot: Rect): LineLabel {
   const [x, y] = points.findLast(([px]) => px <= right + 0.01) ?? points[0]!;
   return {
     label: curve.label, color: curve.color, target: curve.target, edit: curve.edit,
-    x: points.at(-1)![0] > right ? right : x, y: Math.min(Math.max(y, plot.y), plot.y + plot.height)
+    x: points.at(-1)![0] > right ? right : x, y: Math.min(Math.max(y, plot.y), plot.y + plot.height),
+    gone: y < plot.y - 0.5 || y > plot.y + plot.height + 0.5
   };
 }
 

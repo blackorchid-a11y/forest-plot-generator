@@ -66,7 +66,7 @@ export function curvesOf(result: SurvivalResult, spec: SurvivalSpec, groups: rea
   }));
 }
 
-export const causeTarget = (name: string): string => `cause:${name}`;
+const causeTarget = (name: string): string => `cause:${name}`;
 
 /** Corner points of a curve, or of one side of its interval, from time 0 to the end of the line. */
 export function outline(curve: Curve, key: 'value' | 'low' | 'high', { x, y, shown }: Canvas): Point[] {

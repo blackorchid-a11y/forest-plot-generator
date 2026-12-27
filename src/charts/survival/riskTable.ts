@@ -83,7 +83,7 @@ export function riskTable(
   const wrapped = names.map((n) => (withName ? wrapText(n, single ? bold : font, room + 0.01) : ['']));
   const splitsWord = withName && names.some((n) => n.split(/\s+/).some((w) => measureText(w, single ? bold : font) > room + 0.01));
   // Names that would not fit beside the numbers go on a line of their own.
-  const above = withName && (narrow || splitsWord || wrapped.some((l) => l.length > 3));
+  const above = withName && (narrow || splitsWord || wrapped.some((l) => l.length > 2));
   const labelWidth = above ? keyWidth : keyWidth + keyGap + Math.max(0, ...wrapped.flat().map((l) => measureText(l, single ? bold : font)));
   const lines = above ? names.map((n) => wrapText(n, single ? bold : font, width - keyWidth - keyGap)) : wrapped;
 

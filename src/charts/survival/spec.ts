@@ -6,9 +6,9 @@ import { axisField, bool, type Infer, list, num, object, oneOf, optionalNum, rec
 export const UNITS = ['hours', 'days', 'weeks', 'months', 'years'] as const;
 export type TimeUnit = (typeof UNITS)[number];
 
-export const KINDS = ['survival', 'competing'] as const;
-export const TESTS = ['logrank', 'gehan', 'tarone', 'peto'] as const;
-export const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
+const KINDS = ['survival', 'competing'] as const;
+const TESTS = ['logrank', 'gehan', 'tarone', 'peto'] as const;
+const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
 export type Corner = (typeof CORNERS)[number];
 
 const POSITIONS = LEGEND_POSITIONS.map((p) => p.value) as [LegendPosition, ...LegendPosition[]];

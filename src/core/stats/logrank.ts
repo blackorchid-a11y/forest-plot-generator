@@ -7,7 +7,7 @@ import type { Patient } from './survival';
 // survdiff() in R's survival package (rho = 0 and 1).
 
 /** Numbers at risk and with the event in each group, at one time when events happened. */
-export interface EventTime {
+interface EventTime {
   time: number;
   atRisk: number[];
   events: number[];

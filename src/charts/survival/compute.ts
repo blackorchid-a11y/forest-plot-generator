@@ -39,7 +39,7 @@ export interface GroupTest {
   expected?: number[];
 }
 
-export interface PairTest {
+interface PairTest {
   a: number;
   b: number;
   p: number;
@@ -62,7 +62,7 @@ export interface Outcome {
   subdistribution: Pick<CoxFit, 'reference' | 'ratios' | 'missing'> | null;
 }
 
-export interface MeanDifference extends Estimate {
+interface MeanDifference extends Estimate {
   /** Group compared with the reference. */
   group: number;
   p: number;
@@ -90,7 +90,7 @@ export interface SurvivalResult extends BaseResult {
   hazard: 'cox' | 'subdistribution' | 'cause';
 }
 
-export const MOST_GROUPS = 12;
+const MOST_GROUPS = 12;
 
 const CONTROL = /placebo|control|standard|usual|convention|sham|untreated|no treatment|not treated|observation|watchful|^no\b|^none$|^without|^low/i;
 

@@ -3,7 +3,7 @@ import { LEGEND_POSITIONS } from '@core/legend';
 import {
   AxisFields, ChoiceField, Hint, NumberField, NumbersField, Section, SelectField, SeriesList, SliderField, SwitchField, TextField
 } from '@ui/index';
-import type { SurvivalResult } from './compute';
+import { referenceGroup, type SurvivalResult } from './compute';
 import { shownCauses } from './curves';
 import { tableTitle } from './riskTable';
 import { convertTimes, type SurvivalSpec, UNITS, unitFactor } from './spec';
@@ -64,9 +64,12 @@ export function SurvivalInspector(props: Props) {
           )}
           {curves > 1 && (
             <>
-              <ChoiceField label="Names" value={spec.labels} onChange={(labels) => set({ labels })}
-                options={[{ value: 'auto', label: 'Automatic' }, { value: 'direct', label: 'On curves' }, { value: 'legend', label: 'Legend' }]} />
-              {spec.labels !== 'direct' && <SelectField label="Legend" value={spec.legend} options={LEGEND_POSITIONS} onChange={(legend) => set({ legend })} />}
+              <SelectField label="Names" value={spec.labels} onChange={(labels) => set({ labels })} options={[
+                { value: 'auto', label: 'Automatic', note: 'Beside the curves if they fit.' }, { value: 'direct', label: 'Beside the curves' }, { value: 'legend', label: 'In a legend' }
+              ]} />
+              {spec.labels !== 'direct' && (
+                <SelectField label="Legend" value={spec.legend} options={LEGEND_POSITIONS} onChange={(legend) => set({ legend, labels: 'legend' })} />
+              )}
             </>
           )}
         </Section>
@@ -152,8 +155,10 @@ function AnalysisSection({ spec, set, result, mapping }: Props) {
   const competing = spec.kind === 'competing';
   const count = result.groups.length;
   const several = count > 1;
-  const names = result.groups.map((g) => ({ value: g.name, label: spec.groups.styles[g.name]?.label || g.name }));
-  const automatic = names[result.reference]?.label;
+  // A list cannot hold an empty value, so the names get a prefix here.
+  const names = result.groups.map((g) => ({ value: `=${g.name}`, label: spec.groups.styles[g.name]?.label || g.name }));
+  const automatic = names[referenceGroup(result.groups.map((g) => g.name), '')]?.label;
+  const chosen = names.some((n) => n.value === `=${spec.reference}`) ? `=${spec.reference}` : 'auto';
   return (
     <Section title="Analysis" targets={['survival.analysis']}>
       <ChoiceField label="Interval" value={spec.level} onChange={(level) => set({ level })} options={[{ value: 0.9, label: '90%' }, { value: 0.95, label: '95%' }, { value: 0.99, label: '99%' }]} />
@@ -179,8 +184,8 @@ function AnalysisSection({ spec, set, result, mapping }: Props) {
               { value: 'subdistribution', label: 'Fine–Gray', note: 'For the effect on the cumulative incidence.' }, { value: 'cause', label: 'Cause-specific', note: 'For the effect on the rate of this event.' }
             ]} />
           )}
-          <SelectField label="Compared with" value={spec.reference} onChange={(reference) => set({ reference })}
-            options={[{ value: '', label: `Automatic (${automatic})` }, ...names]} />
+          <SelectField label="Compared with" value={chosen} onChange={(value) => set({ reference: value === 'auto' ? '' : value.slice(1) })}
+            options={[{ value: 'auto', label: `Automatic (${automatic})` }, ...names]} />
           {result.hazard !== 'subdistribution' && (
             <ChoiceField label="Ties" value={spec.ties} onChange={(ties) => set({ ties })} options={[{ value: 'efron', label: 'Efron' }, { value: 'breslow', label: 'Breslow' }]} />
           )}

@@ -235,8 +235,23 @@ describe('survival: the figure', () => {
     }
   });
 
+  it('moves a legend above the curves when it does not fit among or beside them', () => {
+    const groups = Array.from({ length: 8 }, (_, i) => `Postoperative radiotherapy group ${i + 1}`);
+    const rows = groups.flatMap((g, i) => [1, 2, 3, 4, 5, 6].map((t) => [g, t * (i + 1), 1]));
+    const draw = (legend: string, widthMm: number, heightMm: number | null) =>
+      drawChart<SurvivalResult>('survival', { labels: 'legend', legend, table: 'standard' }, ROLES, rows, { widthMm, heightMm, style: { fontSize: 10 } });
+    for (const [legend, widthMm, heightMm] of [['inside-top-left', 60, null], ['right', 120, 80]] as const) {
+      const { scene, warnings } = draw(legend, widthMm, heightMm);
+      expect(warnings.join(), legend).toContain('There is no room for the legend');
+      if (heightMm === null) expectClean(scene, legend);
+    }
+    expect(draw('right', 174, null).warnings.join()).not.toContain('legend');
+  });
+
   it('stays clean whatever the data and settings', () => {
-    for (let seed = 1; seed <= 260; seed += 1) {
+    const fixed = { fits: 0, tooLow: 0 };
+    // Seed 618 once had results text push the plot below the names beside it.
+    for (const seed of [...Array.from({ length: 260 }, (_, i) => i + 1), 618]) {
       const r = random(seed);
       const kind = r.pick(['survival', 'survival', 'competing']);
       const groups = Array.from({ length: r.pick([1, 2, 2, 3, 4, 6, 8]) }, (_, i) => `${r.label(r.pick([1, 1, 2, 6]))} ${i}`);
@@ -251,17 +266,21 @@ describe('survival: the figure', () => {
         minAtRisk: r.pick([null, null, 5]), percent: r.next() < 0.7, trend: r.next() < 0.3, level: r.pick([0.9, 0.95, 0.99])
       };
       const style = { font: r.pick(['arimo', 'tinos'] as const), fontSize: r.pick([6, 7, 8, 10]), patterns: r.next() < 0.3 };
-      // A fixed height can be too little for a long legend, whatever is done.
-      const heightMm = groups.length <= 3 && !changes.allCauses ? r.pick([null, 90]) : null;
+      const heightMm = r.pick([null, null, 90, 130]);
       const context = `seed ${seed}: ${JSON.stringify({ groups, n, heightMm, ...changes, ...style })}`;
-      const { scene, result, spec: used } = drawChart<SurvivalResult>('survival', changes, ROLES, rows, { widthMm: r.pick([60, 84, 120, 174, 260]), heightMm, style });
+      const { scene, result, warnings, spec: used } = drawChart<SurvivalResult>('survival', changes, ROLES, rows, { widthMm: r.pick([60, 84, 120, 174, 260]), heightMm, style });
       expect(result.empty, context).toBeUndefined();
       // Results in a corner that the user insists on may lie over text of the legend or names.
-      if (changes.position !== 'top-right') expectClean(scene, context);
+      // A height too small even without the table has to be reported instead.
+      const tooLow = heightMm !== null && warnings.some((w) => w.includes('hardly any room'));
+      if (tooLow) expect(texts(scene.nodes).join(), context).not.toContain('Number at risk');
+      if (heightMm !== null) fixed[tooLow ? 'tooLow' : 'fits'] += 1;
+      if (changes.position !== 'top-right' && !tooLow) expectClean(scene, context);
       const words = survival.describe(result, used as ReturnType<typeof spec>, { style: DEFAULT_STYLE });
       for (const t of words.tables) for (const row of t.rows) expect(row, `${context} ${t.title}`).toHaveLength(t.columns.length);
       expect(JSON.stringify(words), context).not.toMatch(/undefined|NaN|null|Infinity/);
     }
+    expect(fixed.fits, JSON.stringify(fixed)).toBeGreaterThan(fixed.tooLow * 3);
   }, 60_000);
 });
 
