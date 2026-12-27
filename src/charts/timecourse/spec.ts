@@ -2,6 +2,7 @@ import { CENTRES } from '@charts/shared/centre';
 import { SPREADS, SUBJECT_ALIASES } from '@charts/shared/reading';
 import { seriesField } from '@core/chart/series';
 import type { RoleDef } from '@core/data/dataset';
+import { LOWER, UPPER } from '@core/meta/roles';
 import { LEGEND_POSITIONS } from '@core/legend';
 import { axisField, bool, type Infer, list, num, object, oneOf, optionalColor, optionalNum, str } from '@core/spec';
 
@@ -72,7 +73,7 @@ export const timeSpec = object({
 });
 export type TimeSpec = Infer<typeof timeSpec>;
 
-const TIME: RoleDef = {
+export const TIME: RoleDef = {
   key: 'time', label: 'Time', kind: 'category', required: true, width: 'narrow',
   aliases: ['time', 'week', 'weeks', 'day', 'days', 'month', 'months', 'hour', 'hours', 'minute', 'minutes', 'year', 'years', 'visit', 'timepoint', 'point',
     'followup', 'tiempo', 'semana', 'dia', 'mes', 'visita'],
@@ -108,8 +109,8 @@ export function timeRoles(spec: TimeSpec): RoleDef[] {
       ...(spec.spread === 'sd' ? [number('sd', 'SD', ['sd', 'stddev', 'standarddeviation', 'stdev', 'std', 'de'])]
         : spec.spread === 'sem' ? [number('sem', 'SEM', ['sem', 'se', 'stderr', 'standarderror', 'ee'])]
           : [
-            number('low', 'Lower CI', ['low', 'lower', 'lowerci', 'cilower', 'lcl', 'lowerlimit', 'll']),
-            number('high', 'Upper CI', ['high', 'upper', 'upperci', 'ciupper', 'ucl', 'upperlimit', 'ul'])
+            number('low', 'Lower CI', ['low', 'lower', 'lowerci', 'cilower', 'lcl', 'lowerlimit', 'll'], { pattern: LOWER }),
+            number('high', 'Upper CI', ['high', 'upper', 'upperci', 'ciupper', 'ucl', 'upperlimit', 'ul'], { pattern: UPPER })
           ]),
       number('n', 'N', ['n', 'number', 'count', 'samplesize', 'size', 'patients', 'participants', 'subjects', 'total'])
     ];

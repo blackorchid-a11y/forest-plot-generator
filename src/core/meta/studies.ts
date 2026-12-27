@@ -1,4 +1,5 @@
 import type { RowView } from '../data/dataset';
+import { readNumber } from '../data/read';
 import { normalQuantile, normalTwoSided } from '../stats/distributions';
 import {
   type Effect, effectFromCounts, effectFromInterval, effectFromMeans, isRatio, type PoolingMethod, type TwoByTwo, type TwoMeans
@@ -81,8 +82,8 @@ export function readStudy(
   const ratio = isRatioMeasure(measure);
   const out: StudyNumbers = { interval: null, effect: null, p: null, pBound: null, n: null, counts: null, means: null };
   const read = (role: string): number | null => {
-    const cell = row.number(role);
-    if (cell.bad) complain(`“${row.text(role)}” is not a number.`, role);
+    const cell = readNumber(row, role, { count: /^[en][12]?$/.test(role) });
+    if (cell.problem) complain(cell.problem, role);
     return cell.value;
   };
 

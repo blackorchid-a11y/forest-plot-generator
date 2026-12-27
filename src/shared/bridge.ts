@@ -21,6 +21,8 @@ export interface Recovery {
   name: string;
   text: string;
   savedAt: number;
+  /** To discard this copy. */
+  id: string;
 }
 
 export type DataFile =
@@ -34,7 +36,7 @@ export interface SheetRows {
 
 export type MenuCommand =
   | 'new' | 'open' | 'save' | 'save-as' | 'import' | 'export' | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'zoom-fit' | 'shortcuts' | 'about'
-  | 'save-and-close';
+  | 'save-and-close' | 'closing';
 
 export interface AppBridge {
   platform: 'mac' | 'windows' | 'linux';
@@ -45,6 +47,8 @@ export interface AppBridge {
   openDropped: (file: File) => Promise<OpenedFile>;
   /** Null when the user cancels. */
   saveProject: (request: { text: string; suggestedName: string; saveAs: boolean }) => Promise<{ name: string } | null>;
+  /** The file just opened could be read and is on screen now; until then saving still goes to the one before. */
+  fileShown: (canOverwrite: boolean) => Promise<void>;
   /** The project on screen no longer belongs to the last file. */
   forgetFile: () => Promise<void>;
   recentFiles: () => Promise<RecentFile[]>;
@@ -53,7 +57,11 @@ export interface AppBridge {
   /** Keeps the window title and the "unsaved changes" question right. */
   setDocument: (state: { name: string; dirty: boolean }) => void;
   autosave: (state: { name: string; text: string } | null) => Promise<void>;
+  /** Work an earlier run left unsaved, until discarded. */
   recovery: () => Promise<Recovery | null>;
+  discardRecovery: (id: string) => Promise<void>;
+  /** The answer to the command "closing". */
+  closing: (dirty: boolean) => void;
   /** After "save" was chosen in the closing question. */
   closeNow: () => void;
 

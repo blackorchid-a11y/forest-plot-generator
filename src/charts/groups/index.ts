@@ -1,10 +1,11 @@
 import type { ChartModule } from '@core/chart/contract';
+import { recogniseLayout } from '@core/data/recognise';
 import { editSeries, styleSeries } from '@core/chart/series';
 import { groupsCompute, type GroupsResult } from './compute';
 import { groupsDescribe } from './describe';
 import { groupsLayout } from './layout';
 import { groupsGallery } from './samples';
-import { groupsRoles, type GroupsSpec, groupsSpec } from './spec';
+import { GROUP, groupsRoles, type GroupsSpec, groupsSpec } from './spec';
 
 export const groups: ChartModule<GroupsSpec, GroupsResult> = {
   type: 'groups',
@@ -12,6 +13,7 @@ export const groups: ChartModule<GroupsSpec, GroupsResult> = {
   spec: groupsSpec,
   gallery: groupsGallery,
   roles: groupsRoles,
+  recognise: (headers, body, spec) => recogniseLayout(headers, body, spec, { long: GROUP, label: 'A column for each group', anyCategory: true }),
   compute: groupsCompute,
   layout: groupsLayout,
   describe: groupsDescribe,

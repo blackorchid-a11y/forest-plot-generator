@@ -27,8 +27,13 @@ export function parseNumber(raw: string): ParsedNumber {
   }
   text = text
     .replace(/[\u2212\u2010\u2011\u2013]/g, '-')
-    .replace(/[\s\u00A0\u2009\u202F']/g, '')
+    .replace(/^([+-])\s+/, '$1').replace(/\s+%$/, '%')
     .replace(/·/g, '.');
+  // Spaces and apostrophes only separate thousands: "12 500", but not "1 2" or "2020 01 05".
+  if (/[\s'’]/.test(text)) {
+    if (!/^[+-]?\d{1,3}([\s'’]\d{3})+([.,]\d+)?%?$/.test(text)) return BAD;
+    text = text.replace(/[\s'’]/g, '');
+  }
   const percent = text.endsWith('%');
   if (percent) text = text.slice(0, -1);
   const commas = (text.match(/,/g) ?? []).length;

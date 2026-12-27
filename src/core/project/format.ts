@@ -19,6 +19,8 @@ export interface OpenedProject {
   notes: string[];
   /** Converted from version 2 or 3; saving must not overwrite the old file. */
   converted: boolean;
+  /** Something in the file is not in the project, so saving must not overwrite it either. */
+  partial: boolean;
 }
 
 export type ChartLookup = (type: ChartType) => AnyChart | null;
@@ -111,11 +113,12 @@ export function readProject(source: string, charts: ChartLookup): OpenedProject 
     throw new Error('This file is damaged or is not a project file.');
   }
   if (!isObject(raw)) throw new Error('This file does not contain a project.');
-  if (isLegacy(raw)) return { ...convertLegacy(raw, charts), converted: true };
+  if (isLegacy(raw)) return { ...convertLegacy(raw, charts), converted: true, partial: false };
   if (raw.format !== FORMAT) throw new Error('This file is not a project from this app.');
 
   const notes: string[] = [];
-  if (typeof raw.version === 'number' && raw.version > FORMAT_VERSION) {
+  const newer = typeof raw.version === 'number' && raw.version > FORMAT_VERSION;
+  if (newer) {
     notes.push('This project was saved by a newer version of the app. Some settings may be missing.');
   }
   const datasetId = uniqueIds('d');
@@ -149,8 +152,10 @@ export function readProject(source: string, charts: ChartLookup): OpenedProject 
     })
   }));
   if (dropped) notes.push(`${dropped === 1 ? 'One graph' : `${dropped} graphs`} could not be read and ${dropped === 1 ? 'was' : 'were'} left out.`);
+  const partial = newer || dropped > 0;
+  if (partial) notes.push('To keep the file as it is, saving will ask for a new name.');
   if (!figures.length) throw new Error('This project contains no figures.');
-  return { project: { datasets, figures }, notes, converted: false };
+  return { project: { datasets, figures }, notes, converted: false, partial };
 }
 
 function readMapping(raw: unknown, dataset: Dataset): Mapping {

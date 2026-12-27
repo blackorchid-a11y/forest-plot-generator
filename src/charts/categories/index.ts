@@ -3,6 +3,7 @@ import { editSeries, styleSeries } from '@core/chart/series';
 import { categoriesCompute, type CategoriesResult } from './compute';
 import { categoriesDescribe } from './describe';
 import { categoriesLayout, categoryTarget } from './layout';
+import { recogniseCategories } from './recognise';
 import { categoriesGallery } from './samples';
 import { categoriesRoles, type CategoriesSpec, categoriesSpec } from './spec';
 
@@ -12,6 +13,7 @@ export const categories: ChartModule<CategoriesSpec, CategoriesResult> = {
   spec: categoriesSpec,
   gallery: categoriesGallery,
   roles: categoriesRoles,
+  recognise: recogniseCategories,
   compute: categoriesCompute,
   layout: categoriesLayout,
   describe: categoriesDescribe,

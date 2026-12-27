@@ -61,10 +61,13 @@ export const record = <T>(item: Field<T>, limit = 5000): Field<Record<string, T>
     if (!isObject(raw)) return undefined;
     const out: Record<string, T> = {};
     for (const [key, value] of Object.entries(raw).slice(0, limit)) {
-      if (key !== '__proto__' && key !== 'constructor' && key !== 'prototype') out[key] = item.read(value);
+      if (key !== '__proto__') out[key] = item.read(value);
     }
     return out;
   });
+
+/** What a record holds under a name the user chose, which may be “constructor”. */
+export const own = <T>(record: Readonly<Record<string, T>>, key: string): T | undefined => (Object.hasOwn(record, key) ? record[key] : undefined);
 
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);

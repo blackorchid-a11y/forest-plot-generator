@@ -2,6 +2,7 @@ import type { BaseResult, Issue } from '@core/chart/contract';
 import { distinct, nameGroups, seriesStyle } from '@core/chart/series';
 import type { TableView } from '@core/data/dataset';
 import { typedDecimals } from '@core/data/parse';
+import { measureMismatch } from '@core/meta/recognise';
 import { isRatioMeasure, readStudy, zFor } from '@core/meta/studies';
 import {
   type AsymmetryTest, beggTest, eggerTest, harbordTest, mixedEggerTest, peese, petersTest, type RandomMethod, trimAndFill, type TrimFill
@@ -64,7 +65,7 @@ export function usedTest(spec: Pick<FunnelSpec, 'input' | 'measure' | 'test'>): 
 }
 
 export function funnelCompute(table: TableView, spec: FunnelSpec): FunnelResult {
-  const issues: Issue[] = [];
+  const issues: Issue[] = measureMismatch(table, spec);
   const ratio = isRatioMeasure(spec.measure);
   let method: PoolingMethod = spec.method;
   if (method === 'peto' || (method === 'mh' && (spec.input !== 'counts' || spec.measure === 'PETO'))) method = 'fixed';

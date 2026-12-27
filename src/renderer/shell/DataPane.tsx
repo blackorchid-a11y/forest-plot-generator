@@ -1,5 +1,6 @@
 import { ChevronDown, FileUp, MoreHorizontal, Table2 } from 'lucide-react';
-import { chartFor } from '@charts/registry';
+import { readIncoming } from '@charts/incoming';
+import { chartFor, EXAMPLE_NAME } from '@charts/registry';
 import type { BaseResult, Panel } from '@core/chart/contract';
 import { type Dataset, newId } from '@core/data/dataset';
 import { isEmptyDataset, trimEnd } from '@core/data/edit';
@@ -12,7 +13,7 @@ import { Button, IconButton, type MenuEntry, MenuButton } from '@ui/index';
 
 /** Replaces the data behind a graph and points its roles at the new columns. */
 export function useNewData(panel: Panel) {
-  return (name: string, headers: string[], body: TextTable, roles: (string | null)[]) => {
+  return (name: string, headers: string[], body: TextTable, roles: (string | null)[], spec: unknown) => {
     const { dataset, mapping } = buildDataset(name, headers, body, roles);
     edit('Import data', (p) => {
       p.datasets.push(dataset);
@@ -22,6 +23,7 @@ export function useNewData(panel: Panel) {
       const old = target.datasetId;
       target.datasetId = dataset.id;
       target.mapping = mapping;
+      target.spec = spec;
       // The table that was replaced goes, unless another graph still uses it.
       if (!p.figures.some((f) => f.panels.some((x) => x.datasetId === old))) p.datasets = p.datasets.filter((d) => d.id !== old);
     });
@@ -44,11 +46,12 @@ export function DataPane({ panel, dataset, result }: { panel: Panel; dataset: Da
     });
     if (replace === 'cells') inPlace();
     if (replace !== 'replace') return;
-    const ready = prepareTable(rows, roles, 0);
-    newData('Pasted data', ready.headers, ready.body, ready.match.roles);
-    toast(ready.match.guessed
-      ? `Pasted ${ready.body.length} rows. Some columns were matched by position, so check the menus under their names.`
-      : `Pasted ${ready.body.length} rows and matched the columns by name.`, { kind: ready.match.guessed ? 'info' : 'success', seconds: ready.match.guessed ? 10 : 5 });
+    const { ready, spec, roles: wanted, notes } = readIncoming(panel, rows, 0, { example: dataset.name === EXAMPLE_NAME });
+    newData('Pasted data', ready.headers, ready.body, ready.match.roles, spec);
+    const missing = wanted.filter((r) => r.required && !ready.match.roles.includes(r.key));
+    const check = missing.length ? ` No column was found for ${missing.map((r) => `“${r.label}”`).join(', ')}: choose it in the menus under the headings.`
+      : ready.match.guessed ? ' Some headings were not recognised, so check the menus under them.' : '';
+    toast([`Pasted ${ready.body.length} rows.`, ...notes].join(' ') + check, { kind: check ? 'info' : 'success', seconds: check || notes.length ? 10 : 5, key: 'paste' });
   };
 
   const switchTo = (id: string) => {

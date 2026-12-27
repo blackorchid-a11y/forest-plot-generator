@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chartFor } from '@charts/registry';
 import {
-  clearRange, deleteRows, duplicateRows, fillDown, formatRows, insertRows, isEmptyDataset, moveColumn, moveRows, parseClipboard, pasteBlock, readRange, typeCell
+  clearRange, deleteRows, duplicateRows, fillDown, formatRows, insertRows, isEmptyDataset, moveRows, parseClipboard, parseListed, pasteBlock, readRange, typeCell
 } from '@core/data/edit';
 import type { Dataset, RoleDef } from '@core/data/dataset';
 import { buildDataset, looksLikeHeader, matchColumns, parseDelimited, prepareTable, tidy, toDelimited } from '@core/data/table';
@@ -121,11 +121,6 @@ describe('editing the table', () => {
     formatRows(d, 0, 0, { bold: null, color: null });
     expect(d.rows[0]).not.toHaveProperty('format');
   });
-  it('moves columns', () => {
-    const d = make([['a', 'b', 'c']]);
-    moveColumn(d, 0, 3);
-    expect(d.columns.map((c) => c.name)).toEqual(['C2', 'C3', 'C1']);
-  });
 });
 
 describe('the clipboard', () => {
@@ -136,7 +131,12 @@ describe('the clipboard', () => {
   it('reads a column of decimal commas as one column', () => {
     expect(parseClipboard('1,5\n2,5')).toEqual([['1,5'], ['2,5']]);
     expect(parseClipboard('one sentence, with a comma')).toEqual([['one sentence, with a comma']]);
-    expect(parseClipboard('Study,OR\nA,1.2')).toEqual([['Study', 'OR'], ['A', '1.2']]);
+    expect(parseClipboard('Smith et al., 2010\nJones et al., 2011')).toEqual([['Smith et al., 2010'], ['Jones et al., 2011']]);
+    expect(parseListed('Study,OR\nA,1.2')).toEqual([['Study', 'OR'], ['A', '1.2']]);
+    expect(parseListed('1,5\n2,5')).toBeNull();
+  });
+  it('keeps blank edges of a block with quotes', () => {
+    expect(parseClipboard('\t\t\n\t"a b"\t1')).toEqual([['', '', ''], ['', 'a b', '1']]);
     expect(parseClipboard('')).toEqual([]);
   });
 });

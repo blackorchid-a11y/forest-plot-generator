@@ -1,6 +1,7 @@
 import type { BaseResult, Issue } from '@core/chart/contract';
 import type { RowView, TableView } from '@core/data/dataset';
 import { typedDecimals } from '@core/data/parse';
+import { measureMismatch } from '@core/meta/recognise';
 import { type EstimateInterval, readStudy, type StudyNumbers } from '@core/meta/studies';
 import {
   type Effect, pool, type Pooled, type PoolingMethod, type PoolOptions, subgroupDifference, type SubgroupTest, type TwoByTwo
@@ -68,7 +69,7 @@ function readRow(row: RowView, spec: ForestSpec, extraCount: number, issues: Iss
 const RANDOM: PoolingMethod[] = ['reml', 'dl', 'pm'];
 
 export function forestCompute(table: TableView, spec: ForestSpec): ForestResult {
-  const issues: Issue[] = [];
+  const issues: Issue[] = measureMismatch(table, spec);
   const ratio = isRatioMeasure(spec.measure);
   const extraTitles = table.columns('extra').map(({ id, name }) => ({ id, name }));
   const rows = table.rows.map((row) => readRow(row, spec, extraTitles.length, issues));

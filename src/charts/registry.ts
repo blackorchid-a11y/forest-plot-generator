@@ -33,6 +33,8 @@ export type AnyGalleryEntry = GalleryEntry<any> & { type: ChartType };
 export const allGalleryEntries = (): AnyGalleryEntry[] =>
   allCharts().flatMap((chart) => chart.gallery.map((entry) => ({ ...entry, type: chart.type })));
 
+export const EXAMPLE_NAME = 'Example data';
+
 /** A new panel with its own data table: the example, or an empty table with the same columns. */
 export function panelFromGallery(
   entry: AnyGalleryEntry, { example }: { example: boolean }
@@ -49,7 +51,7 @@ export function panelFromGallery(
     const alike = names.filter((n) => n === name).length;
     return { role, name: alike > 1 ? `${name} ${names.slice(0, i + 1).filter((n) => n === name).length}` : name };
   });
-  const { dataset, mapping } = datasetFromRoles(example ? 'Example data' : 'Data', example ? columns : blank, rows);
+  const { dataset, mapping } = datasetFromRoles(example ? EXAMPLE_NAME : 'Data', example ? columns : blank, rows);
   return {
     dataset,
     panel: { id: newId('p'), type: entry.type, title: '', note: '', datasetId: dataset.id, mapping, spec, span: 1, heightMm: null }

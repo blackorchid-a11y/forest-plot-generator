@@ -1,10 +1,11 @@
 import type { ChartModule } from '@core/chart/contract';
+import { recogniseLayout } from '@core/data/recognise';
 import { editSeries } from '@core/chart/series';
 import { timeCompute, type TimeResult } from './compute';
 import { timeDescribe } from './describe';
 import { timeLayout } from './layout';
 import { timeGallery } from './samples';
-import { timeRoles, type TimeSpec, timeSpec } from './spec';
+import { TIME, timeRoles, type TimeSpec, timeSpec } from './spec';
 
 export const timecourse: ChartModule<TimeSpec, TimeResult> = {
   type: 'timecourse',
@@ -12,6 +13,7 @@ export const timecourse: ChartModule<TimeSpec, TimeResult> = {
   spec: timeSpec,
   gallery: timeGallery,
   roles: timeRoles,
+  recognise: (headers, body, spec) => recogniseLayout(headers, body, spec, { long: TIME, label: 'A column for each time' }),
   compute: timeCompute,
   layout: timeLayout,
   describe: timeDescribe,

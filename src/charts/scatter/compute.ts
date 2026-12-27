@@ -1,3 +1,4 @@
+import { readNumber } from '@core/data/read';
 import type { BaseResult, Issue } from '@core/chart/contract';
 import { distinct, nameGroups, seriesStyle } from '@core/chart/series';
 import type { TableView } from '@core/data/dataset';
@@ -67,8 +68,8 @@ export function scatterCompute(table: TableView, spec: ScatterSpec): ScatterResu
   const names = nameGroups(table.rows.map((row) => row.text('group')));
   for (const [i, row] of table.rows.entries()) {
     const read = (role: string) => {
-      const cell = row.number(role);
-      if (cell.bad) issues.push({ severity: 'warning', message: `Row ${row.index + 1}: “${row.text(role)}” is not a number.`, rowId: row.id, role });
+      const cell = readNumber(row, role);
+      if (cell.problem) issues.push({ severity: 'warning', message: `Row ${row.index + 1}: ${cell.problem}`, rowId: row.id, role });
       return cell.value;
     };
     const [x, y] = [read('x'), read('y')];
@@ -133,7 +134,7 @@ export function scatterCompute(table: TableView, spec: ScatterSpec): ScatterResu
   if (covariates.length) {
     const byId = new Map(table.rows.map((row) => [row.id, row]));
     const full = visible.flatMap((p) => {
-      const values = covariates.map((_, i) => byId.get(p.id)!.number('covariate', i).value);
+      const values = covariates.map((_, i) => readNumber(byId.get(p.id)!, 'covariate', { nth: i }).value);
       return values.includes(null) ? [] : [{ x: fx(p.x), y: fy(p.y), values: values as number[] }];
     });
     const test = partialCorrelation(full.map((p) => p.x), full.map((p) => p.y), covariates.map((_, i) => full.map((p) => p.values[i]!)), spec.level);

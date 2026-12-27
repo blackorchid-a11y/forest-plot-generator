@@ -1,4 +1,4 @@
-import { resolveSeries, type Series } from '@core/chart/series';
+import { resolveSeries, type Series, seriesStyle } from '@core/chart/series';
 import { type FigureStyle, luminance, PALETTES, seriesColor, tint, usesPatterns } from '@core/style';
 import type { CategoriesResult } from './compute';
 import type { CategoriesSpec } from './spec';
@@ -40,7 +40,7 @@ export function categoryPaints(result: Pick<CategoriesResult, 'allCategories' | 
   if (spec.reverseShades) shades.reverse();
   const half = Math.floor(categories.length / 2);
   return new Map(categories.map((c, i) => {
-    const own = spec.categories.styles[c]?.color;
+    const own = seriesStyle(spec.categories, c).color;
     const first = spec.reverseShades ? i >= categories.length - half : i < half;
     return [c, { fill: own ?? shades[i]!, hatch: patterns && spec.shades === 'diverging' && first ? 1 : 0 }];
   }));

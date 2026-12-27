@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { app } from 'electron';
 import type { OpenedFile, RecentFile, Recovery } from '../shared/bridge';
@@ -11,13 +11,20 @@ const MAX_RECENT = 12;
 export async function writeSafely(path: string, data: string | Uint8Array) {
   const temporary = join(dirname(path), `.${basename(path)}.${process.pid}.tmp`);
   try {
-    await writeFile(temporary, data);
+    const file = await open(temporary, 'w');
+    try {
+      await file.writeFile(data);
+      // On the disk before it takes the place of the old one, or a power cut could leave neither.
+      await file.sync();
+    } finally {
+      await file.close();
+    }
     await rename(temporary, path);
   } catch (error) {
-    await rm(temporary, { force: true }).catch(() => {});
-    // Some network and synced folders refuse the rename; write in place then.
+    // Some network and synced folders refuse the rename; write in place then. The neighbour goes only once that worked.
     if (['EPERM', 'EBUSY', 'EXDEV', 'EACCES'].includes((error as NodeJS.ErrnoException).code ?? '')) await writeFile(path, data);
-    else throw error;
+    await rm(temporary, { force: true }).catch(() => {});
+    if (!['EPERM', 'EBUSY', 'EXDEV', 'EACCES'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
   }
 }
 
@@ -104,11 +111,34 @@ export function autosave(state: { name: string; text: string } | null): Promise<
   return writing;
 }
 
+const LEFT = /^recovery-(\d+)\.json$/;
+const MAX_LEFT = 5;
+
+async function leftBehind(): Promise<string[]> {
+  const names = await readdir(app.getPath('userData')).catch(() => []);
+  return names.filter((n) => LEFT.test(n)).sort((a, b) => Number(LEFT.exec(b)![1]) - Number(LEFT.exec(a)![1]));
+}
+
+/** Moves the copy of a run that ended badly out of the way of this one. */
+export async function setAsideRecovery(): Promise<void> {
+  await writing.catch(() => {});
+  await rename(recoveryPath(), join(app.getPath('userData'), `recovery-${Date.now()}.json`)).catch(() => {});
+  for (const old of (await leftBehind()).slice(MAX_LEFT)) await rm(join(app.getPath('userData'), old), { force: true }).catch(() => {});
+}
+
+/** The newest unsaved work the user has not answered about yet. */
 export async function recovery(): Promise<Recovery | null> {
-  try {
-    const raw = JSON.parse(await readFile(recoveryPath(), 'utf8')) as Recovery;
-    return typeof raw.text === 'string' && typeof raw.name === 'string' && typeof raw.savedAt === 'number' ? raw : null;
-  } catch {
-    return null;
+  for (const id of await leftBehind()) {
+    try {
+      const raw = JSON.parse(await readFile(join(app.getPath('userData'), id), 'utf8')) as Recovery;
+      if (typeof raw.text === 'string' && typeof raw.name === 'string' && typeof raw.savedAt === 'number') return { ...raw, id };
+    } catch {
+      // Half a file: nothing to offer.
+    }
   }
+  return null;
+}
+
+export async function discardRecovery(id: string): Promise<void> {
+  if (LEFT.test(id)) await rm(join(app.getPath('userData'), id), { force: true });
 }

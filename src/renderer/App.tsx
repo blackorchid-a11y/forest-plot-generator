@@ -5,7 +5,7 @@ import { listenForCommands } from './commands';
 import { Dialogs } from './shell/Dialogs';
 import { StartScreen } from './shell/StartScreen';
 import { Workspace } from './shell/Workspace';
-import { openDropped, openWaiting } from './store/actions';
+import { openDropped, openWaiting, restoreRecovery } from './store/actions';
 import { startAutosave } from './store/autosave';
 import { currentPanel, undo, useEditor } from './store/editor';
 import { reportError, toast } from './store/toasts';
@@ -21,7 +21,11 @@ export function App() {
 
   useEffect(() => {
     window.app.info().then(setInfo).catch(reportError);
-    void openWaiting();
+    void openWaiting().then(async (opened) => {
+      // The start screen offers unsaved work itself. A project opened from the desktop goes past it.
+      const found = opened ? await window.app.recovery() : null;
+      if (found) toast(`“${found.name || 'Untitled'}” from last time was not saved.`, { seconds: 60, action: { label: 'Restore it', run: () => void restoreRecovery() } });
+    }).catch(reportError);
     const off = [startAutosave(), listenForCommands(), window.app.onFileWaiting(() => void openWaiting())];
     return () => off.forEach((f) => f());
   }, []);

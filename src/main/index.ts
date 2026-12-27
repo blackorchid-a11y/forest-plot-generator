@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, type IpcMainInvokeEvent, Menu, nativeTheme, shell } from 'electron';
 import type { DataFile, OpenedFile } from '../shared/bridge';
-import { addRecent, autosave, explain, readProjectFile, recentById, recentFiles, recovery, removeRecent, writeSafely } from './files';
+import { addRecent, autosave, discardRecovery, explain, readProjectFile, recentById, recentFiles, recovery, removeRecent, setAsideRecovery, writeSafely } from './files';
 import { buildMenu } from './menu';
 import { APP_ORIGIN, registerScheme, serveApp } from './pages';
 import { makePdf } from './pdf';
@@ -31,17 +31,21 @@ const fileFrom = (argv: readonly string[]): string | null =>
 
 let startFile = fileFrom(process.argv);
 
+/** Read, but not yet shown: the file on screen stays the one that is saved until the page could read this one. */
+let offered: { path: string; canOverwrite: boolean } | null = null;
+
 async function openFrom(path: string): Promise<OpenedFile> {
   if (!PROJECT_TYPES.includes(extname(path).toLowerCase())) throw new Error(`“${basename(path)}” is not a project file.`);
   const file = await readProjectFile(path);
-  currentPath = file.canOverwrite ? path : null;
-  await addRecent(path).catch(() => {});
+  offered = { path, canOverwrite: file.canOverwrite };
   return file;
 }
 
 function handOver(path: string) {
   if (!window) {
     startFile = path;
+    // On a Mac the app can run without a window.
+    if (app.isReady()) createWindow();
     return;
   }
   if (window.isMinimized()) window.restore();
@@ -120,6 +124,12 @@ function registerHandlers() {
   });
   handle('project:recents', () => recentFiles());
   handle('project:remove-recent', (_e, id: string) => removeRecent(id));
+  handle('project:shown', async (_e, canOverwrite: boolean) => {
+    if (!offered) return;
+    currentPath = offered.canOverwrite && canOverwrite ? offered.path : null;
+    await addRecent(offered.path).catch(() => {});
+    offered = null;
+  });
   handle('project:forget', () => { currentPath = null; });
   handle('project:save', async (_e, { text, suggestedName, saveAs }: { text: string; suggestedName: string; saveAs: boolean }) => {
     let path = saveAs ? null : currentPath;
@@ -130,6 +140,7 @@ function registerHandlers() {
       });
       if (canceled || !filePath) return null;
       path = extname(filePath).toLowerCase() === '.medfig' ? filePath : `${filePath}.medfig`;
+      if (path !== filePath && !(await mayReplace(path))) return null;
     }
     try {
       await writeSafely(path, text);
@@ -151,6 +162,10 @@ function registerHandlers() {
   });
   handle('document:autosave', (_e, state: { name: string; text: string } | null) => autosave(state));
   handle('document:recovery', () => recovery());
+  handle('document:discard-recovery', (_e, id: string) => discardRecovery(id));
+  ipcMain.on('document:closing', (event, dirty: boolean) => {
+    if (event.sender === window?.webContents) answerClosing?.(Boolean(dirty));
+  });
   ipcMain.on('document:close-now', (event) => {
     if (event.sender === window?.webContents) void closeForGood();
   });
@@ -181,6 +196,7 @@ function registerHandlers() {
     });
     if (canceled || !filePath) return null;
     const path = extname(filePath) ? filePath : `${filePath}.${extension}`;
+    if (path !== filePath && !(await mayReplace(path))) return null;
     try {
       await writeSafely(path, file.bytes);
     } catch (error) {
@@ -194,6 +210,15 @@ function registerHandlers() {
   handle('export:copy-image', (_e, png: Uint8Array<ArrayBuffer>) =>
     clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]));
   handle('export:copy-text', (_e, text: string) => clipboard.writeText(String(text)));
+}
+
+/** Asks what the save dialog could not: it did not know the full name yet. */
+async function mayReplace(path: string): Promise<boolean> {
+  if (!(await stat(path).then(() => true, () => false))) return true;
+  const { response } = await dialog.showMessageBox(window!, {
+    type: 'warning', message: `“${basename(path)}” already exists. Replace it?`, buttons: ['Replace', 'Cancel'], defaultId: 1, cancelId: 1, noLink: true
+  });
+  return response === 0;
 }
 
 const safeName = (name: string, extension: string): string => {
@@ -237,14 +262,26 @@ function createWindow() {
   contents.session.setPermissionRequestHandler((_wc, permission, done) => done(permission === 'clipboard-sanitized-write'));
 
   // The project is rebuilt from the recovery copy after a crash.
+  let crashes: number[] = [];
   contents.on('render-process-gone', (_event, details) => {
-    if (details.reason !== 'clean-exit') contents.reload();
+    if (details.reason === 'clean-exit') return;
+    doc = { name: '', dirty: false };
+    currentPath = null;
+    window?.setTitle(app.getName());
+    crashes = [...crashes.filter((t) => Date.now() - t < 60000), Date.now()];
+    if (crashes.length > 3) {
+      dialog.showErrorBox('The app keeps stopping', 'Your unsaved work is kept and will be offered when you start the app again.');
+      closing = true;
+      window?.close();
+      return;
+    }
+    void setAsideRecovery().finally(() => { if (!contents.isDestroyed()) contents.reload(); });
   });
 
   window.on('close', (event) => {
-    if (closing || !doc.dirty) return;
+    if (closing) return;
     event.preventDefault();
-    void askBeforeClosing();
+    void close();
   });
   window.on('closed', () => {
     releaseWorkbooksOf(id);
@@ -254,6 +291,22 @@ function createWindow() {
 
   const dev = process.env.ELECTRON_RENDERER_URL;
   void window.loadURL(!app.isPackaged && dev ? dev : `${APP_ORIGIN}/index.html`);
+}
+
+let answerClosing: ((dirty: boolean) => void) | null = null;
+/** Lets the page take in a cell still being typed before deciding whether anything is unsaved. */
+async function close() {
+  if (answerClosing || !window) return;
+  const { webContents } = window;
+  const dirty = webContents.isCrashed() ? doc.dirty : await new Promise<boolean>((resolve) => {
+    answerClosing = resolve;
+    webContents.send('menu', 'closing');
+    // A page that does not answer must not keep the window open.
+    setTimeout(() => resolve(doc.dirty), 1500);
+  });
+  answerClosing = null;
+  if (dirty) await askBeforeClosing();
+  else await closeForGood();
 }
 
 let asking = false;
@@ -281,10 +334,12 @@ app.on('session-created', (created) => {
   created.setSpellCheckerEnabled(false);
 });
 
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
   serveApp();
   registerHandlers();
   Menu.setApplicationMenu(buildMenu());
+  // What an earlier run left unsaved is offered until the user answers, whatever is done meanwhile.
+  await setAsideRecovery();
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });

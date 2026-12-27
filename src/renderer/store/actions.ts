@@ -4,14 +4,14 @@ import { type Dataset, newId } from '@core/data/dataset';
 import { DEFAULT_PAGE, type Figure } from '@core/figure/types';
 import { readProject, writeProject } from '@core/project/format';
 import { isKnownChart } from '@charts/registry';
-import { DEFAULT_STYLE, type FigureStyle } from '@core/style';
+import type { FigureStyle } from '@core/style';
 import type { OpenedFile } from '../../shared/bridge';
 import {
-  closeProject, currentFigure, currentPanel, edit, editFigure, isDirty, markSaved, openInEditor, selectFigure, selectPanel, undo, useEditor
+  closeProject, currentFigure, currentPanel, edit, editFigure, isDirty, markSaved, openInEditor, saveMark, selectFigure, selectPanel, useEditor
 } from './editor';
 import { preferredStyle } from './styles';
-import { reportError, toast } from './toasts';
-import { ask } from './ui';
+import { clearToasts, reportError, toast } from './toasts';
+import { ask, closeDialog } from './ui';
 
 // What the buttons, menus and shortcuts do.
 
@@ -20,8 +20,12 @@ const lookup = (type: Panel['type']) => (isKnownChart(type) ? chartFor(type) : n
 const newFigure = (name: string, panels: Panel[], style: FigureStyle = preferredStyle()): Figure =>
   ({ id: newId('f'), name, title: '', page: { ...DEFAULT_PAGE }, style, panels });
 
+/** Takes in what is still being typed: leaving a cell or a text field saves it. */
+export const commitEditing = (): void => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); };
+
 /** False when the user decided to stay. */
 export async function safeToLeave(): Promise<boolean> {
+  commitEditing();
   const state = useEditor.getState();
   if (!isDirty(state)) return true;
   const answer = await ask({
@@ -41,6 +45,7 @@ export async function startFrom(entry: AnyGalleryEntry, { example, add }: { exam
   }
   if (!(await safeToLeave())) return false;
   await window.app.forgetFile();
+  clearToasts();
   openInEditor({ datasets: [dataset], figures: [newFigure('Figure 1', [panel])] }, example ? `${entry.name} (example)` : 'Untitled');
   return true;
 }
@@ -91,8 +96,20 @@ export const duplicatePanel = (id: string): void => {
 const currentPlain = <T>(draft: T): T => JSON.parse(JSON.stringify(draft)) as T;
 
 export const removePanel = (id: string): void => {
+  const { figureId } = useEditor.getState();
+  const figure = currentFigure(useEditor.getState());
+  const at = figure?.panels.findIndex((p) => p.id === id) ?? -1;
+  const removed = figure?.panels[at];
+  if (!removed) return;
   editFigure('Remove graph', (f) => { f.panels = f.panels.filter((p) => p.id !== id); });
-  toast('Graph removed.', { action: { label: 'Undo', run: () => { undo(); } } });
+  // Puts back this graph, whatever was done since.
+  toast('Graph removed.', { action: { label: 'Undo', run: () => {
+    edit('Put graph back', (p) => {
+      const target = p.figures.find((f) => f.id === figureId);
+      if (target && !target.panels.some((x) => x.id === id) && p.datasets.some((d) => d.id === removed.datasetId)) target.panels.splice(at, 0, currentPlain(removed));
+    });
+    selectPanel(id);
+  } } });
 };
 
 export function duplicateFigure(id: string): void {
@@ -116,11 +133,14 @@ export function removeFigure(id: string): void {
 
 // --------------------------------------------------------------------- files
 
-function show(file: OpenedFile): void {
+async function show(file: OpenedFile): Promise<void> {
   const opened = readProject(file.text, lookup);
+  const own = file.canOverwrite && !opened.converted && !opened.partial;
+  await window.app.fileShown(own);
   const name = file.name.replace(/\.(medfig|json)$/i, '');
-  openInEditor(opened.project, name, { hasFile: file.canOverwrite && !opened.converted });
-  if (opened.converted || !file.canOverwrite) void window.app.forgetFile();
+  clearToasts();
+  closeDialog();
+  openInEditor(opened.project, name, { hasFile: own });
   for (const note of opened.notes) toast(note, { seconds: 10 });
 }
 
@@ -130,7 +150,7 @@ async function openFrom(source: () => Promise<OpenedFile | null>): Promise<boole
     if (!(await safeToLeave())) return false;
     const file = await source();
     if (!file) return false;
-    show(file);
+    await show(file);
     return true;
   } catch (error) {
     reportError(error);
@@ -144,12 +164,14 @@ export const openDropped = (file: File) => openFrom(() => window.app.openDropped
 export const openWaiting = () => openFrom(() => window.app.waitingFile());
 
 export async function save({ saveAs = false } = {}): Promise<boolean> {
+  commitEditing();
   const state = useEditor.getState();
   if (!state.project) return false;
+  const mark = saveMark();
   try {
     const saved = await window.app.saveProject({ text: writeProject(state.project), suggestedName: state.name, saveAs: saveAs || !state.hasFile });
     if (!saved) return false;
-    markSaved(saved.name.replace(/\.medfig$/i, ''));
+    markSaved(saved.name.replace(/\.medfig$/i, ''), mark);
     toast(`Saved “${saved.name}”.`, { kind: 'success', seconds: 3 });
     return true;
   } catch (error) {
@@ -161,9 +183,14 @@ export async function save({ saveAs = false } = {}): Promise<boolean> {
 export async function restoreRecovery(): Promise<void> {
   try {
     const found = await window.app.recovery();
-    if (!found) return;
-    openInEditor(readProject(found.text, lookup).project, found.name, { dirty: true });
+    if (!found || !(await safeToLeave())) return;
+    const { project } = readProject(found.text, lookup);
     await window.app.forgetFile();
+    clearToasts();
+    openInEditor(project, found.name, { dirty: true });
+    // The old copy goes only once this session has one of its own.
+    await window.app.autosave({ name: found.name, text: writeProject(project) });
+    await window.app.discardRecovery(found.id);
     toast('Your unsaved work is back. Save it to keep it.', { seconds: 8 });
   } catch (error) {
     reportError(error);
@@ -173,7 +200,8 @@ export async function restoreRecovery(): Promise<void> {
 export async function goHome(): Promise<void> {
   if (!(await safeToLeave())) return;
   await window.app.forgetFile();
+  clearToasts();
   closeProject();
 }
 
-export const defaultStyle = DEFAULT_STYLE;
+

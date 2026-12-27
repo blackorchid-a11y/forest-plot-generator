@@ -1,3 +1,4 @@
+import { seriesStyle } from '@core/chart/series';
 import type { InspectorProps } from '@charts/inspector';
 import { LEGEND_POSITIONS } from '@core/legend';
 import {
@@ -156,7 +157,7 @@ function AnalysisSection({ spec, set, result, mapping }: Props) {
   const count = result.groups.length;
   const several = count > 1;
   // A list cannot hold an empty value, so the names get a prefix here.
-  const names = result.groups.map((g) => ({ value: `=${g.name}`, label: spec.groups.styles[g.name]?.label || g.name }));
+  const names = result.groups.map((g) => ({ value: `=${g.name}`, label: seriesStyle(spec.groups, g.name).label || g.name }));
   const automatic = names[referenceGroup(result.groups.map((g) => g.name), '')]?.label;
   const chosen = names.some((n) => n.value === `=${spec.reference}`) ? `=${spec.reference}` : 'auto';
   return (

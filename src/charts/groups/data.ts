@@ -1,7 +1,7 @@
 import { isFilled, Reader, visible } from '@charts/shared/reading';
 import type { Issue } from '@core/chart/contract';
 import { distinct } from '@core/chart/series';
-import type { TableView } from '@core/data/dataset';
+import { columnNames, type TableView } from '@core/data/dataset';
 import type { Moments } from '@core/stats/compare';
 import type { GroupsSpec } from './spec';
 
@@ -54,13 +54,13 @@ export function readGroups(table: TableView, spec: GroupsSpec, issues: Issue[]):
   };
   if (spec.input === 'wide') {
     // Every column is a group, even while it is empty.
-    table.columns('value').forEach((c) => groups.push(c.name));
+    groups.push(...columnNames(table.columns('value')));
   }
   for (const row of table.rows) {
     const subgroup = clustered ? row.text('subgroup') : '';
     if (spec.input === 'wide') {
       const id = row.text('id') || `row ${row.index + 1}`;
-      const names = table.columns('value').map((c) => c.name);
+      const names = columnNames(table.columns('value'));
       const values = names.map((_, nth) => reader.number(row, 'value', nth, undefined));
       if (values.every((v) => v === null)) continue;
       if (clustered && !subgroup) {

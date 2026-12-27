@@ -1,3 +1,4 @@
+import { seriesStyle } from '@core/chart/series';
 import type { BaseResult, Issue } from '@core/chart/contract';
 import type { TableView } from '@core/data/dataset';
 import { cumulativeIncidence, fineGray, grayTest } from '@core/stats/competing';
@@ -205,7 +206,7 @@ function addNotes(result: SurvivalResult, spec: SurvivalSpec, issues: Issue[]): 
   const main = outcomes[0]!;
   const info = (message: string) => issues.push({ severity: 'info', message });
   const warn = (message: string) => issues.push({ severity: 'warning', message });
-  const label = (g: number) => `“${spec.groups.styles[groups[g]!.name]?.label || groups[g]!.name}”`;
+  const label = (g: number) => `“${seriesStyle(spec.groups, groups[g]!.name).label || groups[g]!.name}”`;
   const events = main.events.reduce((a, b) => a + b, 0);
 
   if (events === 0) info('No patient had the event, so the curve stays flat and nothing can be tested.');

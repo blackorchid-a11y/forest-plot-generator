@@ -1,6 +1,6 @@
 import type { MenuCommand } from '../shared/bridge';
-import { openProject, save } from './store/actions';
-import { currentPanel, redo, undo, useEditor } from './store/editor';
+import { commitEditing, openProject, save } from './store/actions';
+import { currentPanel, isDirty, redo, undo, useEditor } from './store/editor';
 import { openDialog, setZoom, useUi } from './store/ui';
 
 // One place for what a menu item or a shortcut does. Both can deliver the
@@ -29,6 +29,7 @@ export function runCommand(command: MenuCommand, source: Source): void {
     case 'save': void save(); break;
     case 'save-as': void save({ saveAs: true }); break;
     case 'save-and-close': void save().then((saved) => { if (saved) window.app.closeNow(); }); break;
+    case 'closing': commitEditing(); window.app.closing(isDirty(useEditor.getState())); break;
     case 'import': if (!busy && currentPanel(state)) openDialog({ kind: 'import', source: null }); break;
     case 'export': if (!busy && open) openDialog({ kind: 'export' }); break;
     case 'undo': case 'redo': {

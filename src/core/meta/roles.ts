@@ -15,35 +15,43 @@ export const SUBGROUP_ROLE: RoleDef = {
   help: 'Rows with the same section are listed together under its name.'
 };
 
+// "Events (drug)", "Total, placebo", "Mean exercise": the first such column is group 1.
+export const EVENTS = /event|death|died|cases|respon|relapse/;
+export const TOTAL = /total|^n|randomi|samplesize|patients|participants/;
+export const MEAN = /mean|average|^avg/;
+export const SD = /^sd|sd$|standarddev|stdev/;
+export const LOWER = /lower|^ll|inferior/;
+export const UPPER = /upper|^ul|superior/;
+
 const N_ROLE: RoleDef = {
   key: 'n', label: 'N', kind: 'number', aliases: ['n', 'samplesize', 'sample', 'size', 'participants', 'patients', 'total', 'ntotal', 'ni'], width: 'narrow',
   help: 'Number of participants.'
 };
 
-const countRole = (key: string, label: string, aliases: string[]): RoleDef =>
-  ({ key, label, kind: 'number', required: true, width: 'narrow', aliases });
+const countRole = (key: string, label: string, aliases: string[], pattern: RegExp): RoleDef =>
+  ({ key, label, kind: 'number', required: true, width: 'narrow', aliases, pattern });
 
 /** Columns for the numbers of each study; the name and the rest are up to the graph. */
 export function numberRoles({ input, arm1, arm2 }: { input: StudyInput; arm1: string; arm2: string }): RoleDef[] {
   if (input === 'counts') {
     return [
       countRole('e1', `Events, ${arm1}`, ['events1', 'eventstreatment', 'eventst', 'eventse', 'tpos', 'ai', 'evente', 'eventsintervention',
-        'treatmentevents', 'interventionevents', 'eventsexperimental', 'e1']),
+        'treatmentevents', 'interventionevents', 'eventsexperimental', 'e1'], EVENTS),
       countRole('n1', `Total, ${arm1}`, ['total1', 'totaltreatment', 'n1', 'n1i', 'ne', 'nt', 'totalintervention', 'treatmenttotal',
-        'interventiontotal', 'ntreatment', 'totalexperimental', 'nexperimental']),
+        'interventiontotal', 'ntreatment', 'totalexperimental', 'nexperimental'], TOTAL),
       countRole('e2', `Events, ${arm2}`, ['events2', 'eventscontrol', 'eventsc', 'cpos', 'ci', 'eventc', 'controlevents', 'e2',
-        'eventsplacebo']),
-      countRole('n2', `Total, ${arm2}`, ['total2', 'totalcontrol', 'n2', 'n2i', 'nc', 'controltotal', 'ncontrol', 'totalplacebo'])
+        'eventsplacebo'], EVENTS),
+      countRole('n2', `Total, ${arm2}`, ['total2', 'totalcontrol', 'n2', 'n2i', 'nc', 'controltotal', 'ncontrol', 'totalplacebo'], TOTAL)
     ];
   }
   if (input === 'means') {
     return [
-      countRole('m1', `Mean, ${arm1}`, ['mean1', 'meantreatment', 'm1', 'm1i', 'meane', 'meant', 'treatmentmean', 'meanintervention']),
-      countRole('sd1', `SD, ${arm1}`, ['sd1', 'sdtreatment', 'sd1i', 'sde', 'sdt', 'treatmentsd', 'sdintervention']),
-      countRole('n1', `N, ${arm1}`, ['n1', 'ntreatment', 'n1i', 'ne', 'nt', 'treatmentn', 'nintervention', 'total1']),
-      countRole('m2', `Mean, ${arm2}`, ['mean2', 'meancontrol', 'm2', 'm2i', 'meanc', 'controlmean', 'meanplacebo']),
-      countRole('sd2', `SD, ${arm2}`, ['sd2', 'sdcontrol', 'sd2i', 'sdc', 'controlsd', 'sdplacebo']),
-      countRole('n2', `N, ${arm2}`, ['n2', 'ncontrol', 'n2i', 'nc', 'controln', 'nplacebo', 'total2'])
+      countRole('m1', `Mean, ${arm1}`, ['mean1', 'meantreatment', 'm1', 'm1i', 'meane', 'meant', 'treatmentmean', 'meanintervention'], MEAN),
+      countRole('sd1', `SD, ${arm1}`, ['sd1', 'sdtreatment', 'sd1i', 'sde', 'sdt', 'treatmentsd', 'sdintervention'], SD),
+      countRole('n1', `N, ${arm1}`, ['n1', 'ntreatment', 'n1i', 'ne', 'nt', 'treatmentn', 'nintervention', 'total1'], TOTAL),
+      countRole('m2', `Mean, ${arm2}`, ['mean2', 'meancontrol', 'm2', 'm2i', 'meanc', 'controlmean', 'meanplacebo'], MEAN),
+      countRole('sd2', `SD, ${arm2}`, ['sd2', 'sdcontrol', 'sd2i', 'sdc', 'controlsd', 'sdplacebo'], SD),
+      countRole('n2', `N, ${arm2}`, ['n2', 'ncontrol', 'n2i', 'nc', 'controln', 'nplacebo', 'total2'], TOTAL)
     ];
   }
   const estimate: RoleDef = {
@@ -68,12 +76,14 @@ export function numberRoles({ input, arm1, arm2 }: { input: StudyInput; arm1: st
     {
       key: 'low', label: 'Lower CI', kind: 'number', required: true,
       aliases: ['lower', 'lowerci', 'cilower', 'lcl', 'lci', 'lower95', 'l95', 'ci95lower', 'lowerlimit', 'lowerbound', 'll', 'lb', 'low',
-        'cilow', 'lowci', 'lower95ci', '95cilower', 'lower95cl', 'conflow', '25', 'infci']
+        'cilow', 'lowci', 'lower95ci', '95cilower', 'lower95cl', 'conflow', '25', 'infci'],
+      pattern: LOWER
     },
     {
       key: 'high', label: 'Upper CI', kind: 'number', required: true,
       aliases: ['upper', 'upperci', 'ciupper', 'ucl', 'uci', 'upper95', 'u95', 'ci95upper', 'upperlimit', 'upperbound', 'ul', 'ub', 'high',
-        'cihigh', 'highci', 'cihi', 'upper95ci', '95ciupper', 'upper95cl', 'confhigh', '975', 'supci']
+        'cihigh', 'highci', 'cihi', 'upper95ci', '95ciupper', 'upper95cl', 'confhigh', '975', 'supci'],
+      pattern: UPPER
     },
     N_ROLE
   ];

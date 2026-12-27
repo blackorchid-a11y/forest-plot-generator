@@ -1,3 +1,4 @@
+import { readNumber } from '@core/data/read';
 import type { BaseResult, Issue } from '@core/chart/contract';
 import { distinct, seriesStyle } from '@core/chart/series';
 import type { TableView } from '@core/data/dataset';
@@ -111,8 +112,8 @@ export function agreementCompute(table: TableView, spec: AgreementSpec): Agreeme
   // ------------------------------------------------------------- the values
   const all: Measured[] = table.rows.map((row) => {
     const read = (role: 'x' | 'y') => {
-      const cell = row.number(role);
-      if (cell.bad) issues.push({ severity: 'warning', message: `Row ${row.index + 1}: “${row.text(role)}” is not a number.`, rowId: row.id, role });
+      const cell = readNumber(row, role);
+      if (cell.problem) issues.push({ severity: 'warning', message: `Row ${row.index + 1}: ${cell.problem}`, rowId: row.id, role });
       return cell.value;
     };
     // A row without a subject is somebody else.

@@ -141,6 +141,7 @@ export function survivalRoles(spec: SurvivalSpec): RoleDef[] {
   return [
     TIME,
     {
+      pattern: /^(?!time).*(event|death|died|dead|status|relapse|recurrence|progression|censor)/,
       key: 'event', label: competing ? 'Type of event' : 'Event', kind: 'event', required: true,
       aliases: competing ? ['cause', 'eventtype', 'typeofevent', 'causeofdeath', 'failuretype', 'failcode', ...EVENT_NAMES] : [...EVENT_NAMES, 'cause', 'eventtype'],
       help: competing

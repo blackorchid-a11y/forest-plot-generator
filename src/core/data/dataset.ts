@@ -39,6 +39,12 @@ export const newId = (prefix: string): string => {
   return `${prefix}${counter.toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 };
 
+/** Headings as names of groups, tests or times: blank ones and repeated ones get a number, because each column stands for itself. */
+export function columnNames(columns: readonly Column[]): string[] {
+  const names = columns.map((c, i) => c.name.trim() || `Column ${i + 1}`);
+  return names.map((name, i) => (names.indexOf(name) === i ? name : `${name} (${names.slice(0, i + 1).filter((n) => n === name).length})`));
+}
+
 export type RoleKind = 'text' | 'number' | 'category' | 'event';
 
 /** A part a column can play in a chart, such as "Lower CI". */
@@ -51,6 +57,8 @@ export interface RoleDef {
   multiple?: boolean;
   /** Normalised header names that mean this role on import. */
   aliases: readonly string[];
+  /** Other headings that mean this role, for a column with the right kind of cells that no alias fits. */
+  pattern?: RegExp;
   help?: string;
   /**
    * Roles for the ends of an interval typed together with this value: with

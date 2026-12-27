@@ -76,7 +76,7 @@ export const categoriesSpec = object({
 });
 export type CategoriesSpec = Infer<typeof categoriesSpec>;
 
-const GROUP = ['group', 'arm', 'treatment', 'cohort', 'exposure', 'sex', 'time', 'visit', 'grupo'];
+export const GROUP = ['group', 'arm', 'treatment', 'cohort', 'exposure', 'sex', 'time', 'visit', 'grupo'];
 const CATEGORY = ['category', 'outcome', 'response', 'result', 'grade', 'status', 'diagnosis', 'reason', 'answer', 'categoria'];
 
 const stratum = (): RoleDef => ({

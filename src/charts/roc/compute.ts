@@ -1,6 +1,8 @@
+import { readNumber } from '@core/data/read';
+import { own } from '@core/spec';
 import type { BaseResult, Issue } from '@core/chart/contract';
 import { distinct, resolveSeries } from '@core/chart/series';
-import type { TableView } from '@core/data/dataset';
+import { columnNames, type TableView } from '@core/data/dataset';
 import { typedDecimals } from '@core/data/parse';
 import { unitOf } from '@core/format/units';
 import { type Accuracy, testAccuracy } from '@core/stats/diagnostic';
@@ -79,9 +81,7 @@ export function rocCompute(table: TableView, spec: RocSpec): RocResult {
   const issues: Issue[] = [];
   const warn = (message: string) => issues.push({ severity: 'warning', message });
   const note = (message: string) => issues.push({ severity: 'info', message });
-  const columns = table.columns('value').map((c) => c.name.trim() || 'Test');
-  // Two columns with one name still need two curves.
-  const markers = columns.map((name, i) => (columns.indexOf(name) === i ? name : `${name} (${columns.slice(0, i + 1).filter((n) => n === name).length})`));
+  const markers = columnNames(table.columns('value'));
   const outcomes = readOutcomes(table, spec.positive, issues);
   const groupNames = distinct(table.rows.map((r) => r.text('group')).filter(Boolean));
   const by = spec.curvesBy === 'auto' ? (groupNames.length > 1 && markers.length < 2 ? 'groups' : 'markers')
@@ -102,8 +102,8 @@ export function rocCompute(table: TableView, spec: RocSpec): RocResult {
 
   // ------------------------------------------------------------- the values
   const values = markers.map((_, nth) => table.rows.map((row) => {
-    const cell = row.number('value', nth);
-    if (cell.bad) issues.push({ severity: 'warning', message: `Row ${row.index + 1}: “${row.text('value', nth)}” is not a number.`, rowId: row.id, role: 'value' });
+    const cell = readNumber(row, 'value', { nth });
+    if (cell.problem) issues.push({ severity: 'warning', message: `Row ${row.index + 1}: ${cell.problem}`, rowId: row.id, role: 'value' });
     return cell.value;
   }));
   if (outcomes.blank) warn(`${outcomes.blank} ${outcomes.blank === 1 ? 'row does' : 'rows do'} not say whether the patient has the disease and ${outcomes.blank === 1 ? 'is' : 'are'} left out.`);
@@ -125,7 +125,7 @@ export function rocCompute(table: TableView, spec: RocSpec): RocResult {
   // ------------------------------------------------------------- the curves
   const directionOf = new Map(used.map((m) => {
     const marker = markers[m]!;
-    const set = spec.directions[marker] ?? 'auto';
+    const set = own(spec.directions, marker) ?? 'auto';
     // From all patients, so that the groups of one test are read the same way.
     const pick = (disease: boolean) => complete.filter((i) => outcomes.disease[i] === disease).map((i) => values[m]![i]!).filter((v) => v !== null);
     const direction = set === 'auto' ? automaticDirection(pick(true), pick(false)) : set;
@@ -210,7 +210,7 @@ function findCutoff(roc: Roc, data: CurveData, spec: RocSpec, names: readonly st
   if (spec.cutoff === 'none' || (names.includes(spec.cutoffFor) && spec.cutoffFor !== data.name)) return null;
   let rule: CutoffRule;
   if (spec.cutoff === 'value') {
-    const value = spec.cutoffValues[data.marker] ?? null;
+    const value = own(spec.cutoffValues, data.marker) ?? null;
     if (value === null) return null;
     rule = { method: 'value', value };
   } else if (spec.cutoff === 'sensitivity' || spec.cutoff === 'specificity') rule = { method: spec.cutoff, target: spec.cutoffTarget };

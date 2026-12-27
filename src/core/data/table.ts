@@ -1,6 +1,7 @@
 import Papa from 'papaparse';
 import { type Dataset, type Mapping, newId, type RoleDef } from './dataset';
-import { parseInterval, parseNumber } from './parse';
+import { type ColumnFacts, columnFacts, isNumeric, normaliseHeader } from './facts';
+import { parseInterval } from './parse';
 
 // Turning a file, a sheet or a paste into a dataset with its columns matched
 // to a chart. Columns are matched by name; position is a last resort, and the
@@ -29,10 +30,12 @@ export function tidy(rows: readonly (readonly unknown[])[]): TextTable {
 }
 
 /** Reads CSV, semicolon- or tab-separated text, finding the separator itself. */
-export function parseDelimited(text: string): { rows: TextTable; problems: number } {
+export function parseDelimited(text: string): { rows: TextTable; problems: number; truncated: boolean } {
   const source = text.replace(/^\uFEFF/, '');
   const result = Papa.parse<string[]>(source, { delimiter: guessDelimiter(source), skipEmptyLines: false });
-  return { rows: tidy(result.data), problems: result.errors.filter((e) => e.type === 'Quotes').length };
+  const rows = tidy(result.data);
+  const truncated = result.data.length > MAX_ROWS && result.data.slice(MAX_ROWS).some((row) => row.some((c) => clean(c)));
+  return { rows, truncated, problems: result.errors.filter((e) => e.type === 'Quotes').length };
 }
 
 function guessDelimiter(text: string): string {
@@ -50,14 +53,6 @@ function guessDelimiter(text: string): string {
   const best = ['\t', ';', ',', '|'].map((mark) => ({ mark, total: counts(mark).reduce((a, b) => a + b, 0) })).sort((a, b) => b.total - a.total)[0]!;
   return best.total > 0 ? best.mark : ',';
 }
-
-export const normaliseHeader = (header: string): string => header
-  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-
-const isNumeric = (cell: string): boolean => {
-  const n = parseNumber(cell);
-  return n.value !== null || parseInterval(cell) !== null;
-};
 
 /** Whether the first row holds column names rather than data. */
 export function looksLikeHeader(rows: TextTable, roles: readonly RoleDef[] = []): boolean {
@@ -83,31 +78,32 @@ export interface ColumnMatch {
 /** Finds which column plays which role. */
 export function matchColumns(headers: readonly string[], body: TextTable, roles: readonly RoleDef[]): ColumnMatch {
   const out: (string | null)[] = headers.map(() => null);
-  const names = headers.map(normaliseHeader);
+  const facts = headers.map((h, i) => columnFacts(h, body.slice(0, 500).map((row) => row[i] ?? '')));
   const free = (i: number) => out[i] === null;
   const filled = (key: string) => out.includes(key);
 
   // An exact label match beats an alias, and aliases count in the order given.
+  // A heading counts whole first, then without a unit in brackets.
   for (const role of roles) {
     const label = normaliseHeader(role.label);
-    const found = names.findIndex((n, i) => free(i) && n !== '' && n === label);
+    const found = facts.findIndex((f, i) => free(i) && f.name !== '' && f.name === label);
     if (found >= 0) out[found] = role.key;
   }
-  for (const role of roles) {
-    if (filled(role.key) && !role.multiple) continue;
-    for (const alias of role.aliases) {
-      const found = names.findIndex((n, i) => free(i) && n === alias);
-      if (found < 0) continue;
-      out[found] = role.key;
-      if (!role.multiple) break;
+  for (const part of ['name', 'bare'] as const) {
+    for (const role of roles) {
+      if (filled(role.key) && !role.multiple) continue;
+      for (const alias of role.aliases) {
+        const found = facts.findIndex((f, i) => free(i) && f[part] === alias);
+        if (found < 0) continue;
+        out[found] = role.key;
+        if (!role.multiple) break;
+      }
     }
   }
-  // Limits are written too many ways to list, so "lower" or "upper" anywhere
-  // in a free heading will do.
+  // Limits and counts are written too many ways to list.
   for (const role of roles) {
-    if (filled(role.key)) continue;
-    const word = role.key === 'low' ? /lower|^ll|inferior/ : role.key === 'high' ? /upper|^ul|superior/ : null;
-    const found = word ? names.findIndex((n, i) => free(i) && word.test(n)) : -1;
+    if (filled(role.key) || !role.pattern) continue;
+    const found = facts.findIndex((f, i) => free(i) && (role.kind === 'event' ? f.distinct <= 8 && f.repeats : f.numeric) && role.pattern!.test(f.name));
     if (found >= 0) out[found] = role.key;
   }
 
@@ -116,16 +112,20 @@ export function matchColumns(headers: readonly string[], body: TextTable, roles:
   // A named column that means nothing here is something else, so optional
   // roles stay empty once any name was recognised.
   const missing = roles.filter((r) => !filled(r.key) && (r.required || (!matched && r.key === 'subgroup')));
-  const numeric = headers.map((_, i) => {
-    const cells = body.slice(0, 200).map((row) => row[i] ?? '').filter(Boolean);
-    return cells.length > 0 && cells.filter(isNumeric).length >= cells.length * 0.6;
-  });
   for (const role of missing) {
-    const wantsNumber = role.kind === 'number' || role.kind === 'event';
+    // The first kind of column that is there; a column that only numbers the rows never counts as data.
+    const suits: ((f: ColumnFacts) => boolean)[] = role.kind === 'event' ? [(f) => f.twoValues, (f) => f.distinct <= 8 && f.repeats]
+      : role.kind === 'number' ? [(f) => f.numeric]
+        : role.kind === 'category' ? [(f) => !f.numeric && f.repeats, (f) => !f.numeric, (f) => f.whole && f.repeats && f.distinct <= 12]
+          : [(f) => !f.numeric, (f) => f.whole && !f.repeats];
     // A part that several columns can play, such as "one column per group", takes all that fit.
     let found: number;
     do {
-      found = out.findIndex((r, i) => r === null && numeric[i] === wantsNumber && (!matched || role.required));
+      found = -1;
+      for (const suit of suits) {
+        found = facts.findIndex((f, i) => free(i) && !f.empty && (!f.counter || role.kind === 'text') && suit(f));
+        if (found >= 0) break;
+      }
       if (found >= 0) {
         out[found] = role.key;
         guessed = true;

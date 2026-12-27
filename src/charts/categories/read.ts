@@ -1,6 +1,7 @@
+import { readNumber } from '@core/data/read';
 import type { Issue } from '@core/chart/contract';
 import { distinct, nameGroups, seriesStyle } from '@core/chart/series';
-import type { RowView, TableView } from '@core/data/dataset';
+import { columnNames, type RowView, type TableView } from '@core/data/dataset';
 import { sum } from '@core/stats/summary';
 import { type CategoriesSpec, PAIR } from './spec';
 
@@ -29,9 +30,9 @@ const zeros = (rows: number, columns: number): number[][] => Array.from({ length
 
 /** Reads a number of patients; anything else becomes an issue. With several columns of numbers it is an issue of the row, so that only the wrong cell is marked. */
 function readCount(row: RowView, role: string, issues: Issue[], nth?: number): number | null {
-  const { value, bad } = row.number(role, nth);
+  const { value, problem } = readNumber(row, role, { nth, count: true });
   if (value !== null && value >= 0 && Number.isInteger(value)) return value;
-  if (bad || value !== null) {
+  if (problem || value !== null) {
     issues.push({ severity: 'warning', message: `Row ${row.index + 1}: “${row.text(role, nth)}” is not a number of patients.`, rowId: row.id, ...(nth === undefined ? { role } : {}) });
   }
   return null;
@@ -116,7 +117,7 @@ function pairUp(
 }
 
 function readTable(table: TableView, { transposed }: CategoriesSpec, issues: Issue[]): Entry[] {
-  const columns = table.columns('count').map((c, i) => c.name.trim() || `Column ${i + 1}`);
+  const columns = columnNames(table.columns('count'));
   return table.rows.flatMap((row, i) => {
     const name = row.text('label') || `Row ${i + 1}`;
     return columns.flatMap((column, k): Entry[] => {
@@ -128,7 +129,7 @@ function readTable(table: TableView, { transposed }: CategoriesSpec, issues: Iss
 
 /** A square table: rows are the first results, columns the second results of the same people. */
 function readPaired(table: TableView, issues: Issue[]): Tally {
-  const columns = table.columns('count').map((c, i) => c.name.trim() || `Column ${i + 1}`);
+  const columns = columnNames(table.columns('count'));
   const categories = distinct([...table.rows.map((r) => r.text('label')).filter(Boolean), ...columns]);
   const pairs: NonNullable<Tally['pairs']> = [];
   for (const row of table.rows) {

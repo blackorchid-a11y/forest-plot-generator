@@ -1,5 +1,7 @@
 import type { DrawContext } from '../axis/draw';
 import type { Dataset, Mapping, RoleDef, TableView } from '../data/dataset';
+import type { Recognised } from '../data/recognise';
+import type { TextTable } from '../data/table';
 import type { Rect, SceneNode } from '../scene/types';
 import type { Field } from '../spec';
 
@@ -100,6 +102,8 @@ export interface ChartModule<S, R extends BaseResult> {
   gallery: GalleryEntry<S>[];
   /** The columns this chart reads, which can depend on the settings. */
   roles: (spec: S) => RoleDef[];
+  /** Settings that a table pasted or imported makes clear, such as how its columns are arranged. */
+  recognise?: (headers: readonly string[], body: TextTable, spec: S) => Recognised<S>;
   /** Pure. Bad cells become issues; this never throws because of data. */
   compute: (table: TableView, spec: S) => R;
   /** Pure. */

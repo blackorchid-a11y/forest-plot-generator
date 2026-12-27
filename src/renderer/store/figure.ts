@@ -31,7 +31,16 @@ export function notices(figure: Figure, composed: ComposedFigure): Notice[] {
   const out: Notice[] = [];
   for (const panel of figure.panels) {
     const result = composed.results.get(panel.id);
-    for (const issue of result?.issues ?? []) out.push({ ...issue, panelId: panel.id });
+    // The same remark about many rows is one remark.
+    const groups = new Map<string, Issue[]>();
+    for (const issue of result?.issues ?? []) {
+      const key = issue.rowId ? `${issue.role}|${issue.message.replace(/^[^:]*: /, '').replace(/“[^”]*”/, '')}` : issue.message;
+      groups.set(key, [...groups.get(key) ?? [], issue]);
+    }
+    for (const alike of groups.values()) {
+      if (alike.length < 4) for (const issue of alike) out.push({ ...issue, panelId: panel.id });
+      else out.push({ ...alike[0]!, panelId: panel.id, message: `${alike[0]!.message} The same goes for ${alike.length - 1} more rows.` });
+    }
     for (const message of composed.warnings.get(panel.id) ?? []) out.push({ severity: 'warning', message, panelId: panel.id });
   }
   const order = { error: 0, warning: 1, info: 2 };

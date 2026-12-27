@@ -1,7 +1,7 @@
 import { isFilled, Reader, visible } from '@charts/shared/reading';
 import type { Issue } from '@core/chart/contract';
 import { distinct } from '@core/chart/series';
-import type { TableView } from '@core/data/dataset';
+import { columnNames, type TableView } from '@core/data/dataset';
 import type { Moments } from '@core/stats/compare';
 import { mean } from '@core/stats/summary';
 import type { TimeSpec } from './spec';
@@ -42,7 +42,7 @@ export function readCourse(table: TableView, spec: TimeSpec, issues: Issue[]): T
   const summary = spec.input === 'summary';
   const entries: { group: string; time: string; id: string; value: number; typed: Moments | null }[] = [];
   const groupNames: string[] = [];
-  const timeNames: string[] = wide ? table.columns('value').map((c) => c.name) : [];
+  const timeNames: string[] = wide ? columnNames(table.columns('value')) : [];
   let blank = false;
 
   for (const row of table.rows) {

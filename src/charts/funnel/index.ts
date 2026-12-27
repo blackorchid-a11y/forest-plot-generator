@@ -1,6 +1,8 @@
 import type { ChartModule } from '@core/chart/contract';
 import { editSeries } from '@core/chart/series';
 import { adoptStudies } from '@core/meta/adopt';
+import { recogniseStudies } from '@core/meta/recognise';
+import { STUDY_INPUTS } from '@core/meta/studies';
 import { type FunnelResult, funnelCompute } from './compute';
 import { funnelDescribe } from './describe';
 import { funnelLayout } from './layout';
@@ -13,6 +15,7 @@ export const funnel: ChartModule<FunnelSpec, FunnelResult> = {
   spec: funnelSpec,
   gallery: funnelGallery,
   roles: funnelRoles,
+  recognise: (headers, body, spec) => recogniseStudies(headers, body, spec, STUDY_INPUTS),
   compute: funnelCompute,
   layout: funnelLayout,
   describe: funnelDescribe,

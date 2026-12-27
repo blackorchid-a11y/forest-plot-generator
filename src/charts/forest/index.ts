@@ -1,10 +1,12 @@
 import type { ChartModule } from '@core/chart/contract';
+import type { Recognised } from '@core/data/recognise';
 import { adoptStudies } from '@core/meta/adopt';
+import { recogniseStudies } from '@core/meta/recognise';
 import { type ForestResult, forestCompute } from './compute';
 import { forestDescribe } from './describe';
 import { forestLayout } from './layout';
 import { forestGallery } from './samples';
-import { type ForestSpec, forestRoles, forestSpec } from './spec';
+import { type ForestSpec, INPUTS, forestRoles, forestSpec } from './spec';
 
 export const forest: ChartModule<ForestSpec, ForestResult> = {
   type: 'forest',
@@ -12,6 +14,7 @@ export const forest: ChartModule<ForestSpec, ForestResult> = {
   spec: forestSpec,
   gallery: forestGallery,
   roles: forestRoles,
+  recognise: (headers, body, spec) => recogniseStudies(headers, body, spec, INPUTS) as Recognised<ForestSpec>,
   compute: forestCompute,
   layout: forestLayout,
   describe: forestDescribe,

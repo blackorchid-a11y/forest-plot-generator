@@ -1,3 +1,4 @@
+import { readNumber } from '@core/data/read';
 import type { Issue } from '@core/chart/contract';
 import { resolveSeries, type SeriesSettings } from '@core/chart/series';
 import type { RowView, TableView } from '@core/data/dataset';
@@ -36,12 +37,8 @@ export class Reader {
 
   /** The number in a cell, or null when it is blank or no use. `flag` marks a column, which only makes sense for a role with one column. */
   number(row: RowView, role: string, nth = 0, flag: string | undefined = role): number | null {
-    const typed = row.number(role, nth);
-    if (typed.bad) this.complain(row, `“${row.text(role, nth)}” is not a number.`, flag);
-    if (typed.bound) {
-      this.complain(row, `“${row.text(role, nth)}” is a limit and not a value, so it is left out.`, flag);
-      return null;
-    }
+    const typed = readNumber(row, role, { nth, count: role === 'n' });
+    if (typed.problem) this.complain(row, typed.problem, flag);
     if (typed.value !== null) this.decimals = Math.max(this.decimals, typedDecimals(row.text(role, nth)));
     return typed.value;
   }

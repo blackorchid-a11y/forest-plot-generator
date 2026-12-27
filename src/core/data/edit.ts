@@ -1,6 +1,7 @@
+import Papa from 'papaparse';
 import { type Column, type Dataset, newId, type Row, type RowFormat } from './dataset';
 import { parseInterval } from './parse';
-import { parseDelimited, type TextTable, tidy } from './table';
+import { MAX_ROWS, parseDelimited, type TextTable } from './table';
 
 // Everything the data table can do to a dataset. These change the dataset they
 // are given, so the caller passes an Immer draft or a copy.
@@ -75,8 +76,9 @@ export function trimEnd(d: Dataset): void {
 
 /** Pastes a block, growing the table as needed. Returns the range it covers. */
 export function pasteBlock(
-  d: Dataset, block: TextTable, at: CellRange, interval?: { estimate: string; low: string; high: string }
+  d: Dataset, pasted: TextTable, at: CellRange, interval?: { estimate: string; low: string; high: string }
 ): CellRange {
+  const block = pasted.slice(0, Math.max(1, MAX_ROWS - at.top));
   const height = block.length;
   const width = Math.max(...block.map((r) => r.length));
   // One copied block fills a larger selection when it fits a whole number of times.
@@ -148,28 +150,27 @@ export function deleteColumn(d: Dataset, id: string): void {
   for (const row of d.rows) delete row.cells[id];
 }
 
-/** Moves a column so that it comes before the one now at `before`. */
-export function moveColumn(d: Dataset, from: number, before: number): void {
-  if (before === from || before === from + 1) return;
-  const [moved] = d.columns.splice(from, 1);
-  if (moved) d.columns.splice(before > from ? before - 1 : before, 0, moved);
-}
-
-/** Reads text from the clipboard as a block of cells. */
+/**
+ * Reads text from the clipboard as a block of cells. Only tabs separate cells
+ * here: "Smith et al., 2010" is one of them. The shape stays, blank edges
+ * included, because the block goes where the user points.
+ */
 export function parseClipboard(text: string): TextTable {
   const source = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
   if (!source) return [];
-  const lines = source.split('\n');
-  if (!source.includes('\t')) {
-    // Without tabs it is one column, unless it is clearly comma- or
-    // semicolon-separated text. "1,5" is a number, not two cells.
-    const listed = lines.length > 1 && lines.every((l) => (l.match(/[;,]/g) ?? []).length >= 1) && !lines.every((l) => /^\s*[<>]?[-+]?\d+,\d+\s*$/.test(l));
-    if (!listed) return lines.map((l) => [l.trim()]);
-  }
-  const { rows } = parseDelimited(source);
-  // Keep the block's shape: blank leading cells matter when pasting in place.
-  if (source.includes('\t') && !source.includes('"')) return lines.map((l) => l.split('\t').map((c) => c.trim()));
-  return rows.length ? rows : tidy(lines.map((l) => [l]));
+  const quoted = source.includes('"') && (source.includes('\t') || /^"[\s\S]*\n[\s\S]*"$/.test(source));
+  const rows = (quoted ? Papa.parse<string[]>(source, { delimiter: '\t' }).data : source.split('\n').map((l) => l.split('\t')))
+    .map((row) => row.map((c) => c.trim()));
+  const width = Math.max(...rows.map((r) => r.length));
+  return rows.map((row) => Array.from({ length: width }, (_, i) => row[i] ?? ''));
+}
+
+/** A whole table copied as comma- or semicolon-separated text, or null. "1,5" is a number, not two cells. */
+export function parseListed(text: string): TextTable | null {
+  const lines = text.split(/\r\n?|\n/).filter((l) => l.trim());
+  if (text.includes('\t') || lines.length < 2 || !lines.every((l) => /[;,]/.test(l)) || lines.every((l) => /^\s*[<>]?[-+]?\d+,\d+\s*$/.test(l))) return null;
+  const { rows } = parseDelimited(text);
+  return rows[0] && rows[0].length > 1 ? rows : null;
 }
 
 export const isEmptyDataset = (d: Dataset): boolean => d.rows.every((row) => Object.values(row.cells).every((v) => !v.trim()));

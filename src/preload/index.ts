@@ -26,6 +26,7 @@ const bridge: AppBridge = {
   openRecent: (id) => invoke('project:open-recent', id),
   openDropped: (file) => invoke('project:open-path', webUtils.getPathForFile(file)),
   saveProject: (request) => invoke('project:save', request),
+  fileShown: (canOverwrite) => invoke('project:shown', canOverwrite),
   forgetFile: () => invoke('project:forget'),
   recentFiles: () => invoke('project:recents'),
   removeRecent: (id) => invoke('project:remove-recent', id),
@@ -33,6 +34,8 @@ const bridge: AppBridge = {
   setDocument: (state) => ipcRenderer.send('document:state', state),
   autosave: (state) => invoke('document:autosave', state),
   recovery: () => invoke('document:recovery'),
+  discardRecovery: (id) => invoke('document:discard-recovery', id),
+  closing: (dirty) => ipcRenderer.send('document:closing', dirty),
   closeNow: () => ipcRenderer.send('document:close-now'),
 
   chooseDataFile: () => invoke('data:choose'),

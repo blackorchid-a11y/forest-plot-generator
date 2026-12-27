@@ -1,8 +1,10 @@
 import { applyPatches, type Draft, enablePatches, type Patch, produceWithPatches } from 'immer';
 import { create } from 'zustand';
+import { refit } from '@charts/incoming';
 import { chartFor } from '@charts/registry';
 import type { Panel } from '@core/chart/contract';
 import type { Dataset } from '@core/data/dataset';
+import { deleteColumn } from '@core/data/edit';
 import type { Figure, Project } from '@core/figure/types';
 
 enablePatches();
@@ -119,8 +121,22 @@ export function openInEditor(project: Project, name: string, { hasFile = false, 
 
 export const closeProject = (): void => { useEditor.setState(EMPTY); };
 
-export const markSaved = (name: string): void => {
-  useEditor.setState((s) => ({ name, hasFile: true, savedAt: s.past.length }));
+/** Marks where the project is written, for markSaved(): work can go on while a slow disk is busy. */
+export function saveMark(): { step: Step | null } {
+  const { past } = useEditor.getState();
+  const last = past.at(-1);
+  if (!last) return { step: null };
+  // Without its key no later edit can join this step.
+  const step = { ...last, key: null };
+  useEditor.setState({ past: [...past.slice(0, -1), step] });
+  return { step };
+}
+
+export const markSaved = (name: string, { step }: { step: Step | null }): void => {
+  useEditor.setState((s) => {
+    const at = step ? s.past.indexOf(step) + 1 : 0;
+    return { name, hasFile: true, savedAt: step && !at ? null : at };
+  });
 };
 
 export const isDirty = (s: EditorState): boolean => s.project !== null && s.savedAt !== s.past.length;
@@ -156,19 +172,47 @@ export const editPanel = (label: string, recipe: (panel: Draft<Panel>) => void, 
   editFigure(label, (f) => { const panel = f.panels.find((x) => x.id === panelId); if (panel) recipe(panel); }, options);
 };
 
-/** Changes settings of the current graph. Values pass the chart's own schema. */
+/** Changes settings of the current graph. Values pass the chart's own schema, and the columns are matched again if it now needs others. */
 export function editSpec(patch: Record<string, unknown>, id?: string): void {
   const panelId = id ?? useEditor.getState().panelId;
   const panel = currentFigure(useEditor.getState())?.panels.find((p) => p.id === panelId);
   if (!panel) return;
   const next = chartFor(panel.type).spec.read({ ...(panel.spec as object), ...patch }) as Record<string, unknown>;
-  editPanel('Change settings', (draft) => {
+  const { project } = useEditor.getState();
+  const dataset = project!.datasets.find((d) => d.id === panel.datasetId);
+  const fit = dataset ? refit(panel.type, panel.spec, next, dataset, panel.mapping) : null;
+  const shared = project!.figures.some((f) => f.panels.some((p) => p.id !== panelId && p.datasetId === panel.datasetId));
+  edit('Change settings', (p) => {
+    const draft = p.figures.flatMap((f) => f.panels).find((x) => x.id === panelId);
+    if (!draft) return;
+    if (fit && !(fit.columns && shared)) {
+      draft.mapping = fit.mapping;
+      const table = p.datasets.find((d) => d.id === draft.datasetId);
+      if (fit.columns && table) {
+        table.columns = fit.columns;
+        table.rows = [];
+      }
+    }
     const spec = draft.spec as Record<string, unknown>;
     for (const key of Object.keys(patch)) {
       if (JSON.stringify(spec[key]) !== JSON.stringify(next[key])) spec[key] = next[key];
     }
-  }, { key: `spec:${panelId}:${Object.keys(patch).join()}` }, panelId);
+  }, { key: `spec:${panelId}:${Object.keys(patch).join()}` });
 }
+
+/** Deletes a column, and its part in every graph that used it. */
+export const removeColumn = (datasetId: string, columnId: string): void => edit('Delete column', (p) => {
+  const dataset = p.datasets.find((d) => d.id === datasetId);
+  if (!dataset) return;
+  deleteColumn(dataset, columnId);
+  for (const panel of p.figures.flatMap((f) => f.panels)) {
+    if (panel.datasetId !== datasetId) continue;
+    for (const [role, ids] of Object.entries(panel.mapping)) {
+      const kept = ids.filter((id) => id !== columnId);
+      if (kept.length) panel.mapping[role] = kept; else delete panel.mapping[role];
+    }
+  }
+});
 
 export const editDataset = (label: string, recipe: (dataset: Draft<Dataset>) => void, options?: EditOptions, id?: string): void => {
   const datasetId = id ?? currentPanel(useEditor.getState())?.datasetId;

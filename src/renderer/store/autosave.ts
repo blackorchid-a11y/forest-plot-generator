@@ -29,8 +29,6 @@ export function startAutosave(): () => void {
     clearTimeout(timer);
     if (!dirty) {
       waitingSince = 0;
-      // The start screen offers a recovery copy itself, so opening it must
-      // not throw that copy away: only saved or discarded work does.
       if (before.project) void window.app.autosave(null).catch(() => {});
       return;
     }

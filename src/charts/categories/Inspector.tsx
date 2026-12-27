@@ -1,5 +1,5 @@
 import type { InspectorProps } from '@charts/inspector';
-import type { SeriesSettings } from '@core/chart/series';
+import { type SeriesSettings, seriesStyle } from '@core/chart/series';
 import { TEXT_PLACE_OPTIONS } from '@core/chart/statText';
 import { LEGEND_POSITIONS } from '@core/legend';
 import { seriesColor } from '@core/style';
@@ -167,10 +167,10 @@ function Comparison({ spec, set, result }: Props) {
           options={[{ value: 'none', label: 'Nothing' }, { value: 'difference', label: 'Risk difference' }, { value: 'riskRatio', label: 'Risk ratio' }, { value: 'oddsRatio', label: 'Odds ratio' }]} />
       )}
       {exclusive && result.event !== null && result.groups.length > 1 && (
-        <SelectField label="Event" value={result.event} options={result.allCategories.map((value) => ({ value, label: spec.categories.styles[value]?.label || value }))} onChange={(event) => set({ event })} />
+        <SelectField label="Event" value={result.event} options={result.allCategories.map((value) => ({ value, label: seriesStyle(spec.categories, value).label || value }))} onChange={(event) => set({ event })} />
       )}
       {effects && (
-        <SelectField label="Compared with" value={result.effects[0]!.reference} options={result.groups.map((value) => ({ value, label: spec.groups.styles[value]?.label || value }))} onChange={(reference) => set({ reference })} />
+        <SelectField label="Compared with" value={result.effects[0]!.reference} options={result.groups.map((value) => ({ value, label: seriesStyle(spec.groups, value).label || value }))} onChange={(reference) => set({ reference })} />
       )}
       {effects && (display !== 'grouped' || spec.interval === 'none' || result.measure === 'count') && <Confidence spec={spec} set={set} />}
       {(placement === 'line' || (spec.effect !== 'none' && effectPlacement(result, spec) === 'line')) && <SelectField label="Place" value={spec.textPlace} options={TEXT_PLACE_OPTIONS} onChange={(textPlace) => set({ textPlace })} />}

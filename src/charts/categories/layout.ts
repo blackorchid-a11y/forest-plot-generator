@@ -1,6 +1,6 @@
 import type { LayoutContext, PanelLayout } from '@core/chart/contract';
 import { type CategoricalAxis, type Frame, type FrameSpec, layoutFrame, type NumericAxis } from '@core/chart/frame';
-import { resolveSeries, seriesTarget } from '@core/chart/series';
+import { resolveSeries, seriesStyle, seriesTarget } from '@core/chart/series';
 import { layoutFrameWithText, type Mark } from '@core/chart/statText';
 import { formatCount } from '@core/format/numbers';
 import { LEGEND_MOVED, type LegendEntry } from '@core/legend';
@@ -242,7 +242,7 @@ function textLines(result: CategoriesResult, spec: CategoriesSpec, ctx: LayoutCo
   if (withTest) {
     for (const t of result.tests) {
       if (!t.outcome || t.p === null) continue;
-      const name = t.category === null || result.tests.length === 1 ? '' : `${spec.categories.styles[t.category]?.label || t.category}, `;
+      const name = t.category === null || result.tests.length === 1 ? '' : `${seriesStyle(spec.categories, t.category).label || t.category}, `;
       lines.push(name + testLine(t.outcome, t.p, t.members.length, spec, numbers));
     }
   }

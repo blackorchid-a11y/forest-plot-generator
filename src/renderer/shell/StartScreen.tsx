@@ -49,7 +49,7 @@ export function StartScreen({ appName }: { appName: string }) {
           <div className="recovery" role="alert">
             <p><b>Your last work was not saved.</b> “{lost.name || 'Untitled'}”, from {new Date(lost.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.</p>
             <Button variant="primary" onClick={() => void restoreRecovery()}>Restore it</Button>
-            <Button variant="quiet" onClick={() => { setLost(null); void window.app.autosave(null); }}>Discard</Button>
+            <Button variant="quiet" onClick={() => { void window.app.discardRecovery(lost.id).then(() => window.app.recovery()).then(setLost).catch(reportError); }}>Discard</Button>
           </div>
         )}
         <h2 className="start-question">What do you want to make?</h2>

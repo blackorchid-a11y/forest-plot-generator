@@ -5,13 +5,14 @@ import { flushSync } from 'react-dom';
 import type { Issue, Panel, RoleDef } from '@core/chart/contract';
 import type { Dataset, RowFormat } from '@core/data/dataset';
 import {
-  cellAt, type CellRange, clearRange, deleteColumn, deleteRows, duplicateRows, fillDown, formatRows, insertColumn, insertRows, isEmptyDataset,
-  moveRows, parseClipboard, pasteBlock, readRange, typeCell
+  cellAt, type CellRange, clearRange, deleteRows, duplicateRows, fillDown, formatRows, insertColumn, insertRows, isEmptyDataset,
+  moveRows, parseClipboard, parseListed, pasteBlock, readRange, typeCell
 } from '@core/data/edit';
 import { parseNumber } from '@core/data/parse';
-import { looksLikeHeader, type TextTable, toDelimited } from '@core/data/table';
+import { normaliseHeader } from '@core/data/facts';
+import { looksLikeHeader, MAX_ROWS, type TextTable, toDelimited } from '@core/data/table';
 import { ColorInput, type MenuEntry, MenuButton, RightClickMenu, Tip } from '@ui/index';
-import { editDataset, editPanel } from '@app/store/editor';
+import { editDataset, editPanel, removeColumn } from '@app/store/editor';
 import { toast } from '@app/store/toasts';
 import { shortcut } from '../shortcuts';
 
@@ -255,7 +256,8 @@ export function DataGrid({ dataset, panel, roles, issues, reveal, onPasteTable, 
   const paste = (e: React.ClipboardEvent) => {
     if (editing || (e.target as HTMLElement).closest('input')) return;
     e.preventDefault();
-    const block = parseClipboard(e.clipboardData.getData('text/plain'));
+    const text = e.clipboardData.getData('text/plain');
+    const block = parseClipboard(text);
     if (!block.length) {
       toast('The clipboard has no text to paste.');
       return;
@@ -265,6 +267,13 @@ export function DataGrid({ dataset, panel, roles, issues, reveal, onPasteTable, 
       editDataset('Paste', (d) => { covered = pasteBlock(d, block, range, interval); }, {}, dataset.id);
       select(covered);
     };
+    if (block.length + range.top > MAX_ROWS) toast(`A table holds at most ${MAX_ROWS.toLocaleString('en')} rows, so the last ones were left out.`, { kind: 'error' });
+    const known = new Set(roles.flatMap((r) => [normaliseHeader(r.label), ...r.aliases]));
+    const listed = parseListed(text);
+    if (listed && listed[0]!.filter((h) => known.has(normaliseHeader(h))).length > 1 && (isEmptyDataset(dataset) || (active.row === 0 && anchor.row === 0))) {
+      onPasteTable(listed, inPlace);
+      return;
+    }
     const isTable = block.length > 1 && block[0]!.length > 1 && looksLikeHeader(block, roles);
     if (isTable && (isEmptyDataset(dataset) || (active.row === 0 && anchor.row === 0))) onPasteTable(block, inPlace);
     else inPlace();
@@ -394,7 +403,7 @@ export function DataGrid({ dataset, panel, roles, issues, reveal, onPasteTable, 
       { label: 'Rename…', run: () => setTimeout(() => setRenaming(id), 0) },
       { label: 'Insert column before', run: () => editDataset('Insert column', (d) => { insertColumn(d, at); }, {}, dataset.id) },
       { label: 'Insert column after', run: () => editDataset('Insert column', (d) => { insertColumn(d, at + 1); }, {}, dataset.id) },
-      { label: 'Delete column', danger: true, disabled: columns.length <= 1, run: () => editDataset('Delete column', (d) => deleteColumn(d, id), {}, dataset.id) }
+      { label: 'Delete column', danger: true, disabled: columns.length <= 1, run: () => removeColumn(dataset.id, id) }
     ];
   };
 

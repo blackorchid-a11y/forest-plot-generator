@@ -1,3 +1,4 @@
+import { own } from '@core/spec';
 import type { InspectorProps } from '@charts/inspector';
 import type { AxisOptions } from '@core/axis/scale';
 import { seriesStyle, styleSeries } from '@core/chart/series';
@@ -63,7 +64,7 @@ export function RocInspector({ spec, set, result, style }: InspectorProps<RocSpe
           <SelectField label="Test" value={markers.includes(spec.marker) ? spec.marker : markers[0]!} options={markers.map((m) => ({ value: m, label: plainText(m) }))} onChange={(marker) => set({ marker })} />
         )}
         {result.directions.map((d) => (
-          <SelectField key={d.marker} label={result.directions.length > 1 ? plainText(d.marker) : 'Disease gives'} value={spec.directions[d.marker] ?? 'auto'}
+          <SelectField key={d.marker} label={result.directions.length > 1 ? plainText(d.marker) : 'Disease gives'} value={own(spec.directions, d.marker) ?? 'auto'}
             onChange={(direction) => set({ directions: { ...spec.directions, [d.marker]: direction } })}
             options={[
               { value: 'auto', label: d.automatic ? `Automatic (${d.direction} values)` : 'Automatic', note: 'From the medians with and without disease.' },
@@ -129,7 +130,7 @@ export function RocInspector({ spec, set, result, style }: InspectorProps<RocSpe
           <PercentField label="At least" value={spec.cutoffTarget} onChange={(cutoffTarget) => set({ cutoffTarget })} />
         )}
         {spec.cutoff === 'value' && typed.map((marker) => (
-          <NumberField key={marker} label={typed.length > 1 ? plainText(marker) : 'Value'} auto="None" value={spec.cutoffValues[marker] ?? null}
+          <NumberField key={marker} label={typed.length > 1 ? plainText(marker) : 'Value'} auto="None" value={own(spec.cutoffValues, marker) ?? null}
             onChange={(v) => set({ cutoffValues: { ...spec.cutoffValues, [marker]: v } })} />
         ))}
         {spec.cutoff !== 'none' && (
