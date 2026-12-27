@@ -76,7 +76,8 @@ export interface Sample<S> {
   spec?: Partial<S>;
   /** Settings that only suit the example data, such as titles and group names. */
   wording?: Partial<S>;
-  columns: { role: string; name: string }[];
+  /** `blank` is the heading in a new, empty table; by default the role's own label. Nothing of the example may stay behind there. */
+  columns: { role: string; name: string; blank?: string }[];
   rows: (string | number)[][];
 }
 

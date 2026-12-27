@@ -114,3 +114,20 @@ describe('line patterns', () => {
     }
   });
 });
+
+describe('automatic limits', () => {
+  it('always end on ticks, also when reaching for a tick makes the step larger', () => {
+    expect(resolveDomain({ values: [45.2, 58.6], options })).toMatchObject({ min: 40, max: 60 });
+    const low = [0, 3.1, 44.7, 45.2, 812, -7.3];
+    for (const count of [3, 4, 5, 6, 8]) {
+      for (const start of low) {
+        for (let width = 0.07; width < 3000; width *= 1.37) {
+          const { min, max, ticks } = resolveDomain({ values: [start, start + width], options, count });
+          expect([ticks[0], ticks.at(-1)], `${start} + ${width}, ${count}`).toEqual([min, max]);
+          expect(min).toBeLessThanOrEqual(start);
+          expect(max).toBeGreaterThanOrEqual(start + width);
+        }
+      }
+    }
+  });
+});

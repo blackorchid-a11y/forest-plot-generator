@@ -11,7 +11,7 @@ export const funnelGallery: GalleryEntry<FunnelSpec>[] = [
     keywords: 'funnel plot publication bias small-study effects asymmetry egger begg meta-analysis systematic review',
     sample: {
       spec: { input: 'estimates', measure: 'HR' },
-      columns: [{ role: 'label', name: 'Study' }, { role: 'estimate', name: 'HR' }, { role: 'low', name: 'Lower CI' }, { role: 'high', name: 'Upper CI' }],
+      columns: [{ role: 'label', name: 'Study', blank: 'Study' }, { role: 'estimate', name: 'HR', blank: 'HR' }, { role: 'low', name: 'Lower CI' }, { role: 'high', name: 'Upper CI' }],
       rows: [
         ['Aalto 2004', '0.42', '0.20', '0.91'], ['Bianchi 2006', '0.68', '0.38', '1.23'], ['Costa 2007', '0.49', '0.25', '0.93'],
         ['Dimitrov 2009', '0.89', '0.59', '1.34'], ['Engström 2010', '0.63', '0.42', '0.92'], ['Fischer 2011', '0.70', '0.51', '0.95'],
@@ -31,7 +31,7 @@ export const funnelGallery: GalleryEntry<FunnelSpec>[] = [
       spec: { input: 'counts', measure: 'OR', contours: true, limits: false, trimFill: true },
       wording: { arm1: 'Drug', arm2: 'Placebo' },
       columns: [
-        { role: 'label', name: 'Study' }, { role: 'e1', name: 'Events (drug)' }, { role: 'n1', name: 'Total (drug)' },
+        { role: 'label', name: 'Study', blank: 'Study' }, { role: 'e1', name: 'Events (drug)' }, { role: 'n1', name: 'Total (drug)' },
         { role: 'e2', name: 'Events (placebo)' }, { role: 'n2', name: 'Total (placebo)' }
       ],
       rows: [

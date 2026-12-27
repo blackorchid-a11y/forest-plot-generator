@@ -37,7 +37,7 @@ export const categoriesGallery: GalleryEntry<CategoriesSpec>[] = [
     sample: {
       spec: { input: 'table', display: 'full', direction: 'horizontal', shades: 'ordered', test: 'ordered', connect: true, barWidth: 0.62 },
       wording: { categoryTitle: 'Modified Rankin scale' },
-      columns: [{ role: 'label', name: 'Rankin score' }, { role: 'count', name: 'Thrombectomy' }, { role: 'count', name: 'Medical treatment' }],
+      columns: [{ role: 'label', name: 'Rankin score' }, { role: 'count', name: 'Thrombectomy', blank: 'Group' }, { role: 'count', name: 'Medical treatment', blank: 'Group' }],
       rows: [['0', 21, 9], ['1', 32, 17], ['2', 35, 24], ['3', 29, 31], ['4', 22, 36], ['5', 9, 17], ['6', 17, 28]]
     }
   },
@@ -76,8 +76,8 @@ export const categoriesGallery: GalleryEntry<CategoriesSpec>[] = [
       spec: { input: 'table', transposed: true, display: 'diverging', direction: 'horizontal', shades: 'diverging', test: 'none', showN: false },
       wording: { valueAxis: { title: 'Answers (%)', scale: 'linear', min: null, max: null, ticks: [], grid: false } },
       columns: [
-        { role: 'label', name: 'Statement' }, { role: 'count', name: 'Strongly disagree' }, { role: 'count', name: 'Disagree' }, { role: 'count', name: 'Neutral' },
-        { role: 'count', name: 'Agree' }, { role: 'count', name: 'Strongly agree' }
+        { role: 'label', name: 'Statement', blank: 'Statement' }, { role: 'count', name: 'Strongly disagree', blank: 'Answer' }, { role: 'count', name: 'Disagree', blank: 'Answer' }, { role: 'count', name: 'Neutral', blank: 'Answer' },
+        { role: 'count', name: 'Agree', blank: 'Answer' }, { role: 'count', name: 'Strongly agree', blank: 'Answer' }
       ],
       rows: [
         ['The information before surgery was clear', 4, 9, 18, 52, 37], ['I knew whom to call after discharge', 11, 21, 25, 41, 22],

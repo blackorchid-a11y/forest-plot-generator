@@ -3,7 +3,7 @@ import { chartFor } from '@charts/registry';
 import {
   clearRange, deleteRows, duplicateRows, fillDown, formatRows, insertRows, isEmptyDataset, moveColumn, moveRows, parseClipboard, pasteBlock, readRange, typeCell
 } from '@core/data/edit';
-import type { Dataset } from '@core/data/dataset';
+import type { Dataset, RoleDef } from '@core/data/dataset';
 import { buildDataset, looksLikeHeader, matchColumns, parseDelimited, prepareTable, tidy, toDelimited } from '@core/data/table';
 
 const forest = chartFor('forest');
@@ -46,6 +46,14 @@ describe('matching columns', () => {
     const { roles: found, guessed } = match(['Column 1', 'Column 2', 'Column 3', 'Column 4'], [['A', '1.2', '1.0', '1.5'], ['B', '0.9', '0.7', '1.2']]);
     expect(found).toEqual(['label', 'estimate', 'low', 'high']);
     expect(guessed).toBe(true);
+  });
+  it('gives a role that several columns can play to all that fit', () => {
+    const wide: RoleDef[] = [
+      { key: 'id', label: 'Subject', kind: 'text', aliases: ['patient'] },
+      { key: 'value', label: 'Group of values', kind: 'number', required: true, multiple: true, aliases: [] }
+    ];
+    const { roles: found } = matchColumns(['Patient', 'Before', 'Comment', 'After'], [['P1', '4', 'fine', '5'], ['P2', '6', '', '7']], wide);
+    expect(found).toEqual(['id', 'value', null, 'value']);
   });
   it('splits an interval written in one column', () => {
     const ready = prepareTable([['Study', 'OR (95% CI)'], ['A', '1.52 (1.20–1.90)'], ['B', '0.80 (0.60–1.10)']], roles, 0);

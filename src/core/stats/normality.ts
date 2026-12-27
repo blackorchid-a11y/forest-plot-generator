@@ -21,7 +21,8 @@ export function shapiroWilk(values: readonly number[]): NormalityTest | null {
   if (n < SHAPIRO_MIN || n > SHAPIRO_MAX) return null;
   const x = ascending(values);
   const range = x[n - 1]! - x[0]!;
-  if (!(range > 0) || !Number.isFinite(range)) return null;
+  // Differences no larger than rounding count as none.
+  if (!(range > Math.abs(x[n - 1]!) * 1e-14) || !Number.isFinite(range)) return null;
 
   // Weights for the lower half; the upper half mirrors them.
   const half = Math.floor(n / 2);

@@ -13,7 +13,7 @@ export const forestGallery: GalleryEntry<ForestSpec>[] = [
       spec: { input: 'counts', measure: 'RR', analysis: 'pool', method: 'reml', prediction: true },
       wording: { arm1: 'Drug', arm2: 'Placebo', favoursLeft: 'Favours drug', favoursRight: 'Favours placebo' },
       columns: [
-        { role: 'label', name: 'Study' }, { role: 'e1', name: 'Events (drug)' }, { role: 'n1', name: 'Total (drug)' },
+        { role: 'label', name: 'Study', blank: 'Study' }, { role: 'e1', name: 'Events (drug)' }, { role: 'n1', name: 'Total (drug)' },
         { role: 'e2', name: 'Events (placebo)' }, { role: 'n2', name: 'Total (placebo)' }, { role: 'subgroup', name: 'Follow-up' }
       ],
       rows: [
@@ -37,7 +37,7 @@ export const forestGallery: GalleryEntry<ForestSpec>[] = [
       spec: { input: 'estimates', measure: 'HR', analysis: 'pool', method: 'reml', prediction: true },
       wording: { favoursLeft: 'Favours surgery', favoursRight: 'Favours watchful waiting' },
       columns: [
-        { role: 'label', name: 'Study' }, { role: 'extra', name: 'Country' }, { role: 'n', name: 'N' }, { role: 'estimate', name: 'HR' },
+        { role: 'label', name: 'Study', blank: 'Study' }, { role: 'extra', name: 'Country' }, { role: 'n', name: 'N' }, { role: 'estimate', name: 'HR', blank: 'HR' },
         { role: 'low', name: 'Lower CI' }, { role: 'high', name: 'Upper CI' }
       ],
       rows: [
@@ -64,7 +64,7 @@ export const forestGallery: GalleryEntry<ForestSpec>[] = [
         favoursLeft: 'Favours exercise', favoursRight: 'Favours usual care'
       },
       columns: [
-        { role: 'label', name: 'Study' }, { role: 'm1', name: 'Mean (exercise)' }, { role: 'sd1', name: 'SD (exercise)' },
+        { role: 'label', name: 'Study', blank: 'Study' }, { role: 'm1', name: 'Mean (exercise)' }, { role: 'sd1', name: 'SD (exercise)' },
         { role: 'n1', name: 'N (exercise)' }, { role: 'm2', name: 'Mean (usual care)' }, { role: 'sd2', name: 'SD (usual care)' },
         { role: 'n2', name: 'N (usual care)' }
       ],
@@ -90,7 +90,7 @@ export const forestGallery: GalleryEntry<ForestSpec>[] = [
         favoursLeft: 'Lower risk', favoursRight: 'Higher risk'
       },
       columns: [
-        { role: 'label', name: 'Variable' }, { role: 'estimate', name: 'OR' }, { role: 'low', name: 'Lower CI' },
+        { role: 'label', name: 'Variable', blank: 'Variable' }, { role: 'estimate', name: 'OR', blank: 'OR' }, { role: 'low', name: 'Lower CI' },
         { role: 'high', name: 'Upper CI' }, { role: 'p', name: 'P value' }, { role: 'subgroup', name: 'Section' }
       ],
       rows: [
@@ -119,8 +119,8 @@ export const forestGallery: GalleryEntry<ForestSpec>[] = [
       },
       wording: { favoursLeft: 'Favours new drug', favoursRight: 'Favours standard care' },
       columns: [
-        { role: 'label', name: 'Subgroup' }, { role: 'extra', name: 'New drug n/N' }, { role: 'extra', name: 'Standard care n/N' },
-        { role: 'estimate', name: 'HR' }, { role: 'low', name: 'Lower CI' }, { role: 'high', name: 'Upper CI' }, { role: 'subgroup', name: 'Section' }
+        { role: 'label', name: 'Subgroup', blank: 'Subgroup' }, { role: 'extra', name: 'New drug n/N', blank: 'Treatment n/N' }, { role: 'extra', name: 'Standard care n/N', blank: 'Control n/N' },
+        { role: 'estimate', name: 'HR', blank: 'HR' }, { role: 'low', name: 'Lower CI' }, { role: 'high', name: 'Upper CI' }, { role: 'subgroup', name: 'Section' }
       ],
       rows: [
         ['Overall', '214/1520', '281/1515', '0.74', '0.62', '0.88', ''],

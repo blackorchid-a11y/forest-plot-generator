@@ -1,18 +1,20 @@
 import { type AnyChart, CHART_TYPES, type ChartType, type GalleryEntry, type Panel } from '@core/chart/contract';
 import { type Dataset, datasetFromRoles, newId } from '@core/data/dataset';
-import { categories } from './categories';
-import { funnel } from './funnel';
-import { scatter } from './scatter';
 import { agreement } from './agreement';
+import { categories } from './categories';
 import { forest } from './forest';
+import { funnel } from './funnel';
+import { groups } from './groups';
 import { roc } from './roc';
+import { scatter } from './scatter';
 import { survival } from './survival';
+import { timecourse } from './timecourse';
 
 // Every graph the app knows. Adding one here is all it takes for it to appear
 // on the start screen; docs/adding-a-chart.md has the details.
 
 const modules: Partial<Record<ChartType, AnyChart>> = {
-  forest, funnel, survival, roc, categories, scatter, agreement
+  forest, funnel, survival, roc, groups, categories, timecourse, scatter, agreement
 };
 
 export const chartFor = (type: ChartType): AnyChart => {
@@ -38,7 +40,16 @@ export function panelFromGallery(
   const chart = chartFor(entry.type);
   const spec = chart.spec.read({ ...chart.spec.default(), ...entry.sample.spec, ...(example ? entry.sample.wording : {}) });
   const rows = example ? entry.sample.rows.map((row) => row.map(String)) : [];
-  const { dataset, mapping } = datasetFromRoles(example ? 'Example data' : 'Data', entry.sample.columns, rows);
+  const { columns } = entry.sample;
+  const roles = chart.roles(spec);
+  const names = columns.map(({ role, blank }) => blank ?? roles.find((r) => r.key === role)?.label ?? role);
+  // Several columns of one kind are numbered: Test result 1, Test result 2.
+  const blank = columns.map(({ role }, i) => {
+    const name = names[i]!;
+    const alike = names.filter((n) => n === name).length;
+    return { role, name: alike > 1 ? `${name} ${names.slice(0, i + 1).filter((n) => n === name).length}` : name };
+  });
+  const { dataset, mapping } = datasetFromRoles(example ? 'Example data' : 'Data', example ? columns : blank, rows);
   return {
     dataset,
     panel: { id: newId('p'), type: entry.type, title: '', note: '', datasetId: dataset.id, mapping, spec, span: 1, heightMm: null }
