@@ -227,6 +227,17 @@ describe('survival: the figure', () => {
     expect(survival.editText!(spec(), 'cause:1', 'Relapse').causes.styles['1']!.label).toBe('Relapse');
   });
 
+  it('explains every analysis in the tables, and spells out what was not reached', () => {
+    const words = (id: string) => {
+      const { sample } = survival.gallery.find((g) => g.id === id)!;
+      const { result, spec: used } = drawChart<SurvivalResult>('survival', { ...sample.spec, ...sample.wording }, sample.columns.map((c) => c.role), sample.rows);
+      return survival.describe(result, used as ReturnType<typeof spec>, { style: DEFAULT_STYLE });
+    };
+    expect(words('competing-risks').methods).toMatch(/Gray’s test\. .*Fine–Gray model\. Cause-specific hazard ratios .* Cox .* Schoenfeld/);
+    expect(words('kaplan-meier').methods).toContain('Restricted mean survival time');
+    expect(words('survival-groups').alt).toContain('Stage I not reached');
+  });
+
   it('draws every example cleanly at every width', () => {
     for (const entry of survival.gallery) for (const widthMm of [60, 84, 120, 174, 260]) {
       const { scene, result } = drawChart('survival', { ...entry.sample.spec, ...entry.sample.wording }, entry.sample.columns.map((c) => c.role), entry.sample.rows, { widthMm });

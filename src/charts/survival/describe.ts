@@ -8,7 +8,7 @@ import type { SurvivalSpec } from './spec';
 import { percentText, timeName, usedTimes, valueAt } from './statsBlock';
 import { groupName, reportTimes, survivalTables } from './tables';
 import {
-  capital, causeLabel, estimateText, HAZARD_NAMES, intervalText, lower, NOT_REACHED, percentLevel, TEST_NAMES, timeDecimals, unitName
+  capital, causeLabel, estimateText, HAZARD_NAMES, intervalText, lower, percentLevel, TEST_NAMES, timeDecimals, unitName
 } from './wording';
 
 const list = (items: string[]): string => (items.length < 3 ? items.join(' and ') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
@@ -24,13 +24,13 @@ export function survivalDescribe(result: SurvivalResult, spec: SurvivalSpec, ctx
   const causes = shownCauses(result, spec, ctx);
   return {
     tables: survivalTables(result, spec, groups, causes, format),
-    methods: methods(result, spec),
+    methods: methods(result, spec, format),
     legend: legend(result, spec, groups.map(groupName), causes.map(causeLabel), format),
     alt: alternative(result, spec, groups.map(groupName), causes.map(causeLabel), format)
   };
 }
 
-function methods(result: SurvivalResult, spec: SurvivalSpec): string {
+function methods(result: SurvivalResult, spec: SurvivalSpec, format: NumberFormat): string {
   const competing = spec.kind === 'competing';
   const several = result.groups.length > 1;
   const percent = percentLevel(spec);
@@ -52,15 +52,17 @@ function methods(result: SurvivalResult, spec: SurvivalSpec): string {
         : `Pairs of groups were compared with the same test, and P values were adjusted with the ${spec.pairAdjust === 'holm' ? 'Holm' : 'Bonferroni'} method.`);
     }
   }
-  if (several && shownRatios(result.outcomes[0]!, result)?.ratios.length) {
-    if (result.hazard === 'subdistribution') out.push(`Subdistribution hazard ratios were estimated with the Fine–Gray model${stratified ? ', stratified' : ''}.`);
-    else {
-      out.push(`${result.hazard === 'cause' ? 'Cause-specific hazard' : 'Hazard'} ratios were estimated with a ${stratified ? 'stratified ' : ''}Cox proportional hazards model (${spec.ties === 'efron' ? 'Efron' : 'Breslow'} method for ties)${result.hazard === 'cause' ? ', in which other events count as censored' : ''}.`);
-      if (result.outcomes[0]!.cox?.proportional) out.push('The assumption of proportional hazards was tested with scaled Schoenfeld residuals.');
-    }
+  // Every ratio in the tables is explained, also those that the figure leaves out.
+  const main = result.outcomes[0]!;
+  if (several && result.hazard === 'subdistribution' && shownRatios(main, result)?.ratios.length) {
+    out.push(`Subdistribution hazard ratios were estimated with the Fine–Gray model${stratified ? ', stratified' : ''}.`);
   }
-  if (spec.showMean && !competing && result.groups.some((g) => g.mean)) {
-    out.push(`Restricted mean survival time was calculated as the area under the curve up to ${formatPlain(Number(result.meanUntil.toPrecision(4)))}${result.unit ? ` ${result.unit}` : ''}.`);
+  if (several && main.cox?.ratios.length) {
+    out.push(`${competing ? 'Cause-specific hazard' : 'Hazard'} ratios were estimated with a ${stratified ? 'stratified ' : ''}Cox proportional hazards model (${spec.ties === 'efron' ? 'Efron' : 'Breslow'} method for ties)${competing ? ', in which other events count as censored' : ''}.`);
+    if (main.cox.proportional) out.push('The assumption of proportional hazards was tested with scaled Schoenfeld residuals.');
+  }
+  if (!competing && result.groups.some((g) => g.mean)) {
+    out.push(`Restricted mean survival time was calculated as the area under the survival curve up to ${formatPlain(Number(result.meanUntil.toPrecision(4)), format)}${result.unit ? ` ${result.unit}` : ''}.`);
   }
   out.push('Median follow-up was estimated with the reverse Kaplan–Meier method.');
   return out.join(' ');
@@ -131,7 +133,7 @@ function alternative(result: SurvivalResult, spec: SurvivalSpec, groups: string[
   const at = (g: number) => percentText(valueAt(main, g, time!, result, spec), format).replace(/ \(.*$/, '%');
   const decimals = timeDecimals(Math.max(...result.groups.map((g) => g.last)));
   const medians = competing || result.groups.every((g) => Number.isNaN(g.quantile!.value)) ? '' : ` ${spec.quantile === 50 ? 'Median' : `Time to ${spec.quantile}%`}: ${
-    result.groups.map((g, i) => `${single ? '' : `${groups[i]} `}${estimateText(g.quantile!, decimals, format, NOT_REACHED).replace(/ \(.*$/, '')}`).join(', ')}${result.unit ? ` ${result.unit}` : ''}.`;
+    result.groups.map((g, i) => `${single ? '' : `${groups[i]} `}${estimateText(g.quantile!, decimals, format, 'not reached').replace(/ \(.*$/, '')}`).join(', ')}${result.unit ? ` (${result.unit})` : ''}.`;
   const results = resultSentence(result, { ...spec, showTest: true, showHazard: true }, groups, causes, format);
   return `${single ? kind.replace('curves', 'curve') : `${kind} for ${list(groups)}`}.${
     time ? ` ${timeName(time, result, spec, format)}: ${groups.map((n, g) => `${single ? '' : `${n} `}${at(g)}`).join(', ')}.` : ''}${medians}${results ? ` ${results}` : ''}`;
