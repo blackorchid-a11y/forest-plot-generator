@@ -13,8 +13,10 @@ const frame = (spec: Partial<FrameSpec>, width = 240, height: number | null = nu
 describe('the frame around a plot', () => {
   it('can run its horizontal axis from high to low', () => {
     const { x, plot } = frame({ x: { ...axis([0, 1]), reversed: true } });
-    expect(x.at(1)).toBeCloseTo(plot.x, 6);
-    expect(x.at(0)).toBeCloseTo(plot.x + plot.width, 6);
+    // The axis itself may reach a little beyond the data.
+    expect(x.at(x.max)).toBeCloseTo(plot.x, 6);
+    expect(x.at(x.min)).toBeCloseTo(plot.x + plot.width, 6);
+    expect(x.at(1)).toBeLessThan(x.at(0));
   });
 
   it('gives a square plot the height that its side needs', () => {
