@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, type IpcMainInvokeEvent, Menu, nativeTheme, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, type IpcMainInvokeEvent, Menu, nativeTheme, shell } from 'electron';
 import type { DataFile, OpenedFile } from '../shared/bridge';
 import { addRecent, autosave, explain, readProjectFile, recentById, recentFiles, recovery, removeRecent, writeSafely } from './files';
 import { buildMenu } from './menu';
@@ -276,9 +276,12 @@ async function askBeforeClosing() {
 // updates and spelling dictionaries on its own.
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-background-networking');
+app.on('session-created', (created) => {
+  created.setSpellCheckerLanguages([]);
+  created.setSpellCheckerEnabled(false);
+});
 
 void app.whenReady().then(() => {
-  session.defaultSession.setSpellCheckerEnabled(false);
   serveApp();
   registerHandlers();
   Menu.setApplicationMenu(buildMenu());

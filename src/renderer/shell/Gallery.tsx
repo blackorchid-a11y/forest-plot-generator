@@ -102,8 +102,8 @@ export function StartFromDialog({ entry, add, onClose, onStarted }: {
       <div className="start-from">
         <div className="start-picture"><Picture scene={exampleScene(entry, 150)} id={`${entry.id}-large`} /></div>
         <p className="start-needs">
-          <b>Columns you need:</b> {needed.map((r) => r.label).join(', ')}.
-          {optional.length > 0 && <> <b>Optional:</b> {optional.map((r) => r.label).join(', ')}.</>}
+          <b>Columns you need:</b> {needed.map((r) => r.label).join(' · ')}
+          {optional.length > 0 && <><br /><b>Optional:</b> {optional.map((r) => r.label).join(' · ')}</>}
         </p>
       </div>
     </Modal>
