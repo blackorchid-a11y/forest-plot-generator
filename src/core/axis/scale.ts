@@ -21,6 +21,8 @@ export interface Domain {
   min: number;
   max: number;
   ticks: number[];
+  /** Write each tick as it is (0.5, 1, 24) instead of with equal decimals. */
+  plain?: boolean;
   /** Shown next to the axis when the user's own limits could not be used. */
   problem?: string;
 }
@@ -111,6 +113,8 @@ export interface DomainRequest {
   padding?: number;
   /** End the axis on ticks (usual for y axes). */
   toTicks?: boolean;
+  /** See Domain. */
+  plain?: boolean;
 }
 
 /** Works out the limits and ticks of a numeric axis. */
@@ -181,7 +185,7 @@ export function resolveDomain(request: DomainRequest): Domain {
   const ticks = custom.length
     ? [...new Set(custom)].sort((a, b) => a - b)
     : log ? logTicks(low, high, count, reference) : linearTicks(low, high, niceStep(high - low, count));
-  return { type: options.scale, min: low, max: high, ticks, ...(problem ? { problem } : {}) };
+  return { type: options.scale, min: low, max: high, ticks, ...(request.plain ? { plain: true } : {}), ...(problem ? { problem } : {}) };
 }
 
 export interface Scale extends Domain {
@@ -221,7 +225,7 @@ export function makeScale(domain: Domain, from: number, to: number): Scale {
  * throughout (0.0, 0.5, 1.0); a log axis writes each value as it is.
  */
 export function tickLabels(domain: Domain, format: NumberFormat = DEFAULT_NUMBER_FORMAT): string[] {
-  if (domain.type === 'log') return domain.ticks.map((t) => formatPlain(t, format));
+  if (domain.type === 'log' || domain.plain) return domain.ticks.map((t) => formatPlain(t, format));
   const largest = Math.max(0, ...domain.ticks.map(Math.abs));
   if (largest >= 1e9 || (largest > 0 && largest < 1e-5)) return domain.ticks.map((t) => formatPlain(t, format));
   const decimals = Math.max(0, ...domain.ticks.map((t) => decimalsFor(t)));

@@ -12,6 +12,13 @@ export interface DrawContext {
 const TICK_GAP = 2;
 const TITLE_GAP = 4;
 
+/** Ticks chosen one by one, such as the visits of a trial, for which "every second one" makes no sense. */
+function isUneven({ type, ticks }: Scale): boolean {
+  if (type === 'log' || ticks.length < 3) return false;
+  const step = ticks[1]! - ticks[0]!;
+  return ticks.some((t, i) => i > 0 && Math.abs(t - ticks[i - 1]! - step) > step * 1e-6);
+}
+
 /** Ticks whose labels fit side by side; `keep` is never the one dropped. */
 export function fittingTicks(scale: Scale, ctx: DrawContext, keep?: number): { value: number; label: string }[] {
   const labels = tickLabels(scale, ctx.style.numbers);
@@ -25,6 +32,13 @@ export function fittingTicks(scale: Scale, ctx: DrawContext, keep?: number): { v
   const gap = ctx.sizes.small * 0.45;
   const crowded = items.some((item, i) => i > 0 && item.left < items[i - 1]!.right + gap);
   if (!crowded) return items;
+  if (isUneven(scale)) {
+    // Both ends first, then whatever fits between them from the left.
+    const last = items.at(-1)!;
+    const kept = [items[0]!];
+    for (const item of items.slice(1, -1)) if (item.left >= kept.at(-1)!.right + gap && item.right <= last.left - gap) kept.push(item);
+    return last.left >= kept.at(-1)!.right + gap ? [...kept, last] : kept;
+  }
   // Keep every nth tick, counted from the reference value so that it stays.
   const anchor = Math.max(0, items.findIndex((item) => item.value === keep));
   for (let every = 2; every < items.length; every += 1) {
