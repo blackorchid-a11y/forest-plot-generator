@@ -30,7 +30,10 @@ export function AgreementInspector({ spec, set, result, style, dataset, mapping 
         <TextField label="Method A" value={spec.nameA} placeholder={heading('x') || 'Method A'} onChange={(nameA) => set({ nameA })} />
         <TextField label="Method B" value={spec.nameB} placeholder={heading('y') || 'Method B'} onChange={(nameB) => set({ nameB })} />
         <TextField label="Unit" value={spec.unit} placeholder={result.unit && !spec.unit ? result.unit : 'None'} onChange={(unit) => set({ unit })} />
-        <SelectField label="Difference as" value={spec.difference} onChange={(difference) => set({ difference, acceptLow: null, acceptHigh: null })} options={[
+        <SelectField label="Difference as" value={spec.difference} onChange={(difference) => {
+          // Whatever was typed in the old unit means nothing in the new one.
+          if (difference !== spec.difference) set({ difference, acceptLow: null, acceptHigh: null, y: { ...spec.y, min: null, max: null, ticks: [] } });
+        }} options={[
           { value: 'absolute', label: 'Measured' }, { value: 'percent', label: 'Percentage', note: 'When differences grow in step with the measurement.' },
           { value: 'ratio', label: 'Ratio', note: 'The same, worked out on the log scale.' }
         ]} />

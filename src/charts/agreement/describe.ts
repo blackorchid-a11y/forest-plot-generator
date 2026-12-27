@@ -165,7 +165,7 @@ function legendText(result: AgreementResult, spec: AgreementSpec, format: Number
   out.push(`The solid line is the ${middle} and dashed lines are the ${share}% limits of agreement (${sds}).`);
   if (spec.bands) out.push(`Shaded bands are ${Math.round(spec.level * 100)}% confidence intervals.`);
   if (spec.zero) out.push(spec.difference === 'ratio' ? 'The thin grey line marks a ratio of 1.' : 'The thin grey line marks no difference.');
-  if (spec.trend && !result.curve && result.trend) out.push('The thinner solid line is the regression of the difference on the size of the measurement.');
+  if (spec.trend && !result.curve && result.trend) out.push('The shorter solid line is the regression of the difference on the size of the measurement.');
   if (result.acceptance) {
     out.push(`The area between the dash-dotted lines is the difference taken as acceptable beforehand, ${acceptText(result.acceptance.low, result, spec, format)} to ${acceptText(result.acceptance.high, result, spec, format)}.`);
   }

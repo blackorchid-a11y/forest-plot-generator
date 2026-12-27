@@ -1,4 +1,5 @@
 import type { InspectorProps } from '@charts/inspector';
+import type { AxisOptions } from '@core/axis/scale';
 import { seriesStyle, styleSeries } from '@core/chart/series';
 import { LEGEND_POSITIONS } from '@core/legend';
 import { seriesColor } from '@core/style';
@@ -21,6 +22,12 @@ const CUTOFF_OPTIONS = [
 
 const percentOf = (fraction: number): number => Math.round(fraction * 1e6) / 1e4;
 
+/** Typed limits and ticks, carried over between 0 to 1 and 0 to 100%. */
+const rescaled = (axis: AxisOptions, toPercent: boolean): AxisOptions => {
+  const turn = (v: number) => (toPercent ? percentOf(v) : v / 100);
+  return { ...axis, min: axis.min === null ? null : turn(axis.min), max: axis.max === null ? null : turn(axis.max), ticks: axis.ticks.map(turn) };
+};
+
 /** A fraction, typed as a percentage. */
 function PercentField({ label, value, onChange, help, min = 0, max = 100 }: {
   label: string; value: number; onChange: (value: number) => void; help?: string; min?: number; max?: number;
@@ -41,7 +48,7 @@ export function RocInspector({ spec, set, result, style }: InspectorProps<RocSpe
   return (
     <>
       <Section title="Data" targets={['roc.data']}>
-        {result.empty !== null && <Hint>The menus under the column names say which column holds the disease and which the test results.</Hint>}
+        {result.empty && <Hint>The menus under the column names say which column holds the disease and which the test results.</Hint>}
         {result.classes.length >= 2 && (
           <SelectField label="Disease is" value={result.positive} onChange={(positive) => set({ positive })}
             options={result.classes.slice(0, 12).map((c) => ({ value: c.name, label: c.name, note: `${c.count} ${c.count === 1 ? 'patient' : 'patients'}` }))} />
@@ -163,7 +170,7 @@ export function RocInspector({ spec, set, result, style }: InspectorProps<RocSpe
       <Section title="Axes" targets={['axis']}>
         <ChoiceField label="Across" value={spec.axis} onChange={(axis) => set({ axis })}
           options={[{ value: 'falsePositive', label: '1 − specificity' }, { value: 'specificity', label: 'Specificity' }]} />
-        <ChoiceField label="Numbers" value={spec.percent ? 'percent' : 'fraction'} onChange={(v) => set({ percent: v === 'percent' })}
+        <ChoiceField label="Numbers" value={spec.percent ? 'percent' : 'fraction'} onChange={(v) => { if ((v === 'percent') !== spec.percent) set({ percent: !spec.percent, x: rescaled(spec.x, !spec.percent), y: rescaled(spec.y, !spec.percent) }); }}
           options={[{ value: 'fraction', label: '0 to 1' }, { value: 'percent', label: '0 to 100%' }]} />
         <SwitchField label="Box around the plot" checked={spec.box} onChange={(box) => set({ box })} />
         <h4>Horizontal</h4>
