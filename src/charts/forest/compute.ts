@@ -1,33 +1,19 @@
 import type { BaseResult, Issue } from '@core/chart/contract';
 import type { RowView, TableView } from '@core/data/dataset';
 import { typedDecimals } from '@core/data/parse';
-import { normalTwoSided } from '@core/stats/distributions';
+import { type EstimateInterval, readStudy, type StudyNumbers } from '@core/meta/studies';
 import {
-  type Effect, effectFromCounts, effectFromInterval, effectFromMeans, pool, type Pooled, type PoolingMethod, type PoolOptions,
-  subgroupDifference, type SubgroupTest, type TwoByTwo, type TwoMeans
+  type Effect, pool, type Pooled, type PoolingMethod, type PoolOptions, subgroupDifference, type SubgroupTest, type TwoByTwo
 } from '@core/stats/meta';
 import { type ForestSpec, isRatioMeasure } from './spec';
 
-/** An estimate on the scale it is shown on (ratios not logged). */
-export interface Interval {
-  value: number;
-  low: number;
-  high: number;
-}
+export type Interval = EstimateInterval;
 
-export interface ForestRow {
+export interface ForestRow extends StudyNumbers {
   id: string;
   label: string;
   section: string;
-  /** Null when the row's numbers cannot be used; the row is still listed. */
-  interval: Interval | null;
-  effect: Effect | null;
-  p: number | null;
-  pBound: '<' | '>' | null;
   weight: number | null;
-  n: number | null;
-  counts: TwoByTwo | null;
-  means: TwoMeans | null;
   extras: string[];
   summary: boolean;
   bold: boolean;
@@ -68,92 +54,16 @@ export interface ForestResult extends BaseResult {
 
 const nullFor = (ratio: boolean) => (ratio ? 1 : 0);
 
-function readRow(row: RowView, spec: ForestSpec, ratio: boolean, extraCount: number, issues: Issue[]): ForestRow {
+function readRow(row: RowView, spec: ForestSpec, extraCount: number, issues: Issue[]): ForestRow {
   const name = row.text('label');
   const shown = name || `Row ${row.index + 1}`;
-  const complain = (message: string, role?: string) => issues.push({ severity: 'warning', message: `${shown}: ${message}`, rowId: row.id, role });
-  const out: ForestRow = {
-    id: row.id, label: name, section: row.text('subgroup'), interval: null, effect: null, p: null, pBound: null, weight: null, n: null,
-    counts: null, means: null, extras: Array.from({ length: extraCount }, (_, i) => row.text('extra', i)),
-    summary: Boolean(row.format.summary), bold: Boolean(row.format.bold), color: row.format.color ?? null, interaction: null
+  return {
+    id: row.id, label: name, section: row.text('subgroup'), weight: null,
+    ...readStudy(row, spec, (message, role) => issues.push({ severity: 'warning', message: `${shown}: ${message}`, rowId: row.id, role })),
+    extras: Array.from({ length: extraCount }, (_, i) => row.text('extra', i)),
+    summary: Boolean(row.format.summary), bold: Boolean(row.format.bold), color: row.format.color ?? null, interaction: row.number('pInteraction').value
   };
-  const read = (role: string): number | null => {
-    const cell = row.number(role);
-    if (cell.bad) complain(`“${row.text(role)}” is not a number.`, role);
-    return cell.value;
-  };
-  const back = (effect: Effect): Interval => {
-    // Intervals from raw data use the same level as the rest of the figure.
-    const f = ratio ? Math.exp : (x: number) => x;
-    const half = zFor(spec.level) * Math.sqrt(effect.v);
-    return { value: f(effect.y), low: f(effect.y - half), high: f(effect.y + half) };
-  };
-  const interactionCell = row.number('pInteraction');
-  out.interaction = interactionCell.value;
-
-  if (spec.input === 'counts') {
-    const [e1, n1, e2, n2] = ['e1', 'n1', 'e2', 'n2'].map(read);
-    if (e1 === null || n1 === null || e2 === null || n2 === null) {
-      if ([e1, n1, e2, n2].some((v) => v !== null)) complain('needs events and totals for both groups.');
-      return out;
-    }
-    const counts = { e1: e1!, n1: n1!, e2: e2!, n2: n2! };
-    if (counts.e1 > counts.n1 || counts.e2 > counts.n2) {
-      complain('has more events than participants.', counts.e1 > counts.n1 ? 'e1' : 'e2');
-      return out;
-    }
-    if (Object.values(counts).some((v) => v < 0 || !Number.isInteger(v)) || counts.n1 === 0 || counts.n2 === 0) {
-      complain('needs whole numbers, with totals above 0.');
-      return out;
-    }
-    out.counts = counts;
-    out.n = counts.n1 + counts.n2;
-    const measure = spec.measure as 'OR' | 'RR' | 'RD' | 'PETO';
-    out.effect = effectFromCounts(counts, measure);
-    if (!out.effect) complain('has no events in either group, so it is listed but gives no estimate.');
-  } else if (spec.input === 'means') {
-    const values = ['m1', 'sd1', 'n1', 'm2', 'sd2', 'n2'].map(read);
-    if (values.some((v) => v === null)) {
-      if (values.some((v) => v !== null)) complain('needs mean, SD and N for both groups.');
-      return out;
-    }
-    const [m1, sd1, n1, m2, sd2, n2] = values as [number, number, number, number, number, number];
-    out.means = { m1, sd1, n1, m2, sd2, n2 };
-    out.n = n1 + n2;
-    out.effect = effectFromMeans(out.means, spec.measure as 'MD' | 'SMD');
-    if (!out.effect) complain('needs at least 2 participants per group and an SD above 0.');
-  } else {
-    const [value, low, high] = [read('estimate'), read('low'), read('high')];
-    out.n = read('n');
-    const p = row.number('p');
-    if (p.bad) complain(`P value “${row.text('p')}” is not a number.`, 'p');
-    out.p = p.value;
-    out.pBound = p.bound;
-    if (value === null || low === null || high === null) {
-      if (value !== null || low !== null || high !== null) complain('needs an estimate and both ends of the interval.');
-      return out;
-    }
-    if (ratio && (value <= 0 || low <= 0 || high <= 0)) {
-      complain('a ratio and its interval have to be above 0.');
-      return out;
-    }
-    if (low > high || value < low || value > high) {
-      complain('the estimate has to lie between the lower and upper limit.');
-      return out;
-    }
-    out.interval = { value, low, high };
-    out.effect = effectFromInterval(value, low, high, ratio, spec.level);
-    if (out.p === null && out.effect) out.p = normalTwoSided(out.effect.y / Math.sqrt(out.effect.v));
-    return out;
-  }
-  if (out.effect) {
-    out.interval = back(out.effect);
-    out.p = normalTwoSided(out.effect.y / Math.sqrt(out.effect.v));
-  }
-  return out;
 }
-
-const zFor = (level: number): number => (level === 0.95 ? 1.959963984540054 : level === 0.9 ? 1.6448536269514722 : 2.5758293035489004);
 
 const RANDOM: PoolingMethod[] = ['reml', 'dl', 'pm'];
 
@@ -161,7 +71,7 @@ export function forestCompute(table: TableView, spec: ForestSpec): ForestResult 
   const issues: Issue[] = [];
   const ratio = isRatioMeasure(spec.measure);
   const extraTitles = table.columns('extra').map(({ id, name }) => ({ id, name }));
-  const rows = table.rows.map((row) => readRow(row, spec, ratio, extraTitles.length, issues));
+  const rows = table.rows.map((row) => readRow(row, spec, extraTitles.length, issues));
 
   let method: PoolingMethod = spec.method;
   if (method === 'mh' && (spec.input !== 'counts' || spec.measure === 'PETO')) method = 'fixed';
