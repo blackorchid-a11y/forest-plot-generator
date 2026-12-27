@@ -31,7 +31,9 @@ interface, the drawing, the statistics and the exports are all new.
 - **A proper data table**: paste from Excel, move with the keyboard, fill down, drag rows, add columns, leave rows out.
 - **One import for CSV, Excel and OpenDocument** with a preview, columns matched by name, and the right sheet and header row found for you.
 - **Undo and redo for everything**, automatic recovery after a crash, recent files, and a question before unsaved work is lost.
-- **Several graphs in one figure** (panels A, B, C) with aligned axes, and several figures in one project.
+- **Checks on what you type**: numbers that cannot be read, “<5” used as a number, names spelled in two ways, and intervals that look
+  mistyped are pointed out, never guessed.
+- **Several graphs in one figure** (panels A, B, C) with aligned axes and one colour for each group, and several figures in one project.
 - **Export to PDF and TIFF** besides PNG and SVG, at the exact size and resolution, with copying to the clipboard and a check for
   text that is too small, wrong width and faint colours before you export.
 - **Journal sizes** for AHA, BMC, Cell Press, Elsevier, Frontiers, JAMA Network, Nature, PLOS, PNAS, Science and Springer, each with a link to the
@@ -41,6 +43,7 @@ interface, the drawing, the statistics and the exports are all new.
 
 ### Changed
 - **New meta-analyses use a random-effects model (REML).** Projects from earlier versions keep the model they were saved with.
+- **I² is (Q − df)/Q for every model**, as in RevMan, so it always agrees with the test beside it.
 - **Ratios are drawn on a logarithmic axis** by default, and axes use round numbers that fit the data.
 - **Projects are saved as `.medfig`.** Projects from versions 2 and 3 (`.json`) open with their data, order, sections, colours, titles, axis and
   pooling model, and take on the new look. The old files are never changed.

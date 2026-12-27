@@ -100,7 +100,7 @@ export function FunnelInspector({ spec, set, result, style }: InspectorProps<Fun
         <SwitchField label="Test for asymmetry" checked={spec.showTest} disabled={!result.chosen} onChange={(showTest) => set({ showTest })} />
         <SwitchField label="Pooled estimate" checked={spec.showEstimate} onChange={(showEstimate) => set({ showEstimate })} />
         {(spec.showTest || spec.showEstimate) && <SelectField label="Place" value={spec.textPlace} options={TEXT_PLACE_OPTIONS} onChange={(textPlace) => set({ textPlace })} />}
-        {spec.showEstimate && <NumberField label="Decimals" auto="As typed" min={0} max={5} value={spec.decimals} onChange={(decimals) => set({ decimals })} />}
+        {spec.showEstimate && <NumberField label="Decimals" auto="Automatic" min={0} max={5} value={spec.decimals} onChange={(decimals) => set({ decimals })} />}
         <SelectField label="Study names" value={spec.labels} onChange={(labels) => set({ labels })} options={[
           { value: 'none', label: 'None' }, { value: 'outside', label: 'Outside the funnel' }, { value: 'all', label: 'All that fit' }
         ]} />

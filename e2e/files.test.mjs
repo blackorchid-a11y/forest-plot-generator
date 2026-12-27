@@ -21,7 +21,8 @@ test('saving, opening and recovering', async (t) => {
     await d.type(1, 0, 'Second edit');
     await d.page.keyboard.press('ControlOrMeta+s');
     await d.until(async () => (await readFile(saved, 'utf8')).includes('Second edit'), 'the second save');
-    assert.equal(await d.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle()), 'My figure – Forest Plot Generator');
+    // The file is there a moment before the window hears of it.
+    await d.until(async () => (await d.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle())) === 'My figure – Forest Plot Generator', 'a title without the mark');
   });
 
   await t.test('asks before leaving unsaved work', async () => {

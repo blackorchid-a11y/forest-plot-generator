@@ -69,7 +69,7 @@ export function ForestInspector({ spec, set, result, style }: InspectorProps<For
         <ChoiceField label="Confidence level" value={spec.level} onChange={(level) => set({ level })}
           help={spec.input === 'estimates' && spec.level !== spec.typedLevel ? 'Your intervals are converted to this level.' : undefined}
           options={[{ value: 0.9, label: '90%' }, { value: 0.95, label: '95%' }, { value: 0.99, label: '99%' }]} />
-        <NumberField label="Decimals" auto="As typed" min={0} max={5} value={spec.decimals} onChange={(decimals) => set({ decimals })} />
+        <NumberField label="Decimals" auto="Automatic" min={0} max={5} value={spec.decimals} onChange={(decimals) => set({ decimals })} />
       </Section>
 
       <Section title="Analysis" targets={['forest.analysis']}>

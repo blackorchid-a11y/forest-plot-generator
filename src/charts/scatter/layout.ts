@@ -65,7 +65,7 @@ function drawGraph(result: ScatterResult, spec: ScatterSpec, ctx: LayoutContext)
   const both = [...xs, ...ys];
   // The data fill the graph, but an axis of positive values never runs into negative ones.
   const request = (options: AxisOptions, values: readonly number[]) => ({
-    values, options, padding: bubbles ? 0.07 : 0.035, toTicks: false, bounds: values.every((v) => v >= 0) ? [0, null] as const : undefined
+    values, options, padding: bubbles ? Math.max(0.07, bubbleMax / Math.min(ctx.width, (ctx.height ?? ctx.width) * 0.7)) : 0.035, toTicks: false, bounds: values.every((v) => v >= 0) ? [0, null] as const : undefined
   });
   const count = (length: number, spacing: number) => Math.max(3, Math.min(8, Math.round((length * 0.8) / spacing)));
   const aspect = equal ? 0.9 : 0.75;

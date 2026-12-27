@@ -214,9 +214,10 @@ function fitColumns(defs: ColumnDef[], lines: Line[], spec: ForestSpec, result: 
   if (last.plotRight - last.plotLeft < Math.min(wantedPlot, width * 0.24) * 0.8) {
     // Still no room: drop the least important column and start again.
     const order = ['p', 'n', 'events', 'mean', 'weight', 'interaction', 'estimate'];
-    const lastExtra = defs.filter((d) => d.key.startsWith('extra:')).at(-1);
+    const extras = defs.filter((d) => d.key.startsWith('extra:'));
+    const kind = (d: ColumnDef) => d.title.trim().split(/\s+/).at(-1);
     // The two arms go together: one alone would mislead.
-    const drop = lastExtra ? [lastExtra] : order.map((key) => defs.filter((d) => d.key.startsWith(key))).find((found) => found.length) ?? [];
+    const drop = extras.length ? extras.filter((d) => kind(d) === kind(extras.at(-1)!)) : order.map((key) => defs.filter((d) => d.key.startsWith(key))).find((found) => found.length) ?? [];
     if (drop.length) return fitColumns(defs.filter((d) => !drop.includes(d)), lines, spec, result, ctx);
   }
   return last;

@@ -271,13 +271,15 @@ function ResultTable({ table: t }: { table: StatTable }) {
   const [all, setAll] = useState(false);
   // One or two rows more are not worth a button.
   const long = t.rows.length > ROWS_SHOWN + 2;
-  const rows = long && !all ? t.rows.slice(0, ROWS_SHOWN) : t.rows;
+  // A single row is easier to read upright, and fits without scrolling.
+  const upright = t.rows.length === 1 && t.columns.length > 3 && t.columns.slice(1).every(Boolean);
+  const rows = upright ? t.columns.slice(1).map((c, k) => [c, t.rows[0]![k + 1] ?? '']) : long && !all ? t.rows.slice(0, ROWS_SHOWN) : t.rows;
   return (
     <section className="result-table">
       <header><h3>{plainText(t.title)}</h3><IconButton label="Copy table" side="left" icon={<Copy size={13} />} onClick={() => copy([t.columns, ...t.rows].map((r) => r.map(plainText).join('\t')).join('\n'), 'Table')} /></header>
       <div className="table-scroll">
         <table>
-          {t.columns.some(Boolean) && <thead><tr>{t.columns.map((c, k) => <th key={k} scope="col">{plainText(c)}</th>)}</tr></thead>}
+          {!upright && t.columns.some(Boolean) && <thead><tr>{t.columns.map((c, k) => <th key={k} scope="col">{plainText(c)}</th>)}</tr></thead>}
           <tbody>{rows.map((r, k) => <tr key={k}>{r.map((c, n) => (n === 0 ? <th key={n} scope="row">{plainText(c)}</th> : <td key={n}>{plainText(c)}</td>))}</tr>)}</tbody>
         </table>
       </div>
