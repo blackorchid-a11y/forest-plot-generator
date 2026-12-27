@@ -145,6 +145,8 @@ function remark(result: GroupsResult, spec: GroupsSpec): void {
   if (result.display === 'violin') {
     const few = result.cells.filter((c) => c.n > 0 && !c.violin);
     if (few.length) note('info', `${few.map(name).join('; ')}: too few different values for a violin, so the values are shown as dots.`);
+    const thin = result.cells.filter((c) => c.violin && c.n < 20);
+    if (thin.length) note('info', `A violin of fewer than 20 values shows a shape the data cannot support (${thin.map((c) => `${name(c)}, n = ${c.n}`).join('; ')}). Dots suit them better.`);
   }
   const dropped = result.analysis.complete?.dropped ?? 0;
   if (dropped) note('info', `${dropped} ${dropped === 1 ? 'subject was' : 'subjects were'} not measured every time and ${dropped === 1 ? 'is' : 'are'} left out of the ${result.clustered && result.analysis.overall ? 'analysis of variance' : 'paired tests'}.`);

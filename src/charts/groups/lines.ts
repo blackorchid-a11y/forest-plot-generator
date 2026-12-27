@@ -9,7 +9,7 @@ import type { GroupsSpec } from './spec';
 // Before-and-after plots: a line for every subject across the groups in which
 // they were measured, with the means beside or on top.
 
-export const LINE_GREY = '#9AA1A9';
+export const LINE_GREY = '#A0A0A0';
 
 export const directionColors = (ctx: Pick<LayoutContext, 'style'>) => ({ up: seriesColor(ctx.style, 1), down: seriesColor(ctx.style, 0) });
 

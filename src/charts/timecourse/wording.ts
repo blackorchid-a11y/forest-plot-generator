@@ -1,4 +1,4 @@
-import { isSignificant, lower, pTogether, stars, statisticText, together } from '@charts/shared/wording';
+import { isSignificant, lower, pTogether, starKey, stars, statisticText, together } from '@charts/shared/wording';
 import { formatPValue, type NumberFormat } from '@core/format/numbers';
 import { plainText } from '@core/text/rich';
 import type { OverallId, OverallTerm, PointTest, TestId } from './analysis';
@@ -115,5 +115,6 @@ export function testLine(result: TimeResult, spec: TimeSpec, labels: readonly st
   }
   const rows = markRows(result, spec);
   if (rows.length && (rows.length > 1 || rows[0]!.kind === 'within')) out.push(`${rows.map((r) => `${r.symbol}${r.symbol ? ' ' : ''}${rowMeaning(r, result, labels)}`).join('; ')}.`);
+  if (rows.length && spec.marks === 'stars') out.push(`${starKey(format, rows[0]!.symbol)}.`);
   return out.join(' ');
 }

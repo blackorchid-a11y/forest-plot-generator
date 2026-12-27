@@ -1,3 +1,4 @@
+import { measureText, truncateText, wrapText } from '@core/text/measure';
 import { describe, expect, it } from 'vitest';
 import { spellingIssues } from '@core/data/spelling';
 import { parseRich, plainText } from '@core/text/rich';
@@ -13,6 +14,25 @@ describe('markup in labels', () => {
     expect(plainText('5*3 and 2 * 4')).toBe('5*3 and 2 * 4');
     expect(plainText('\\* P < 0.05; \\*\\* P < 0.01; \\*\\*\\* P < 0.001')).toBe('* P < 0.05; ** P < 0.01; *** P < 0.001');
     expect(plainText('C:\\folder')).toBe('C:\\folder');
+  });
+});
+
+describe('wrapping', () => {
+  const style = { family: 'arimo' as const, size: 8 };
+  it('goes on with bold and italic in the next line', () => {
+    const text = 'Change in **systolic and diastolic blood pressure** by *P* value^a^, 5*3';
+    const lines = wrapText(text, style, 60);
+    expect(lines.length).toBeGreaterThan(2);
+    expect(lines.map(plainText).join(' ')).toBe(plainText(text));
+    for (const line of lines) expect(plainText(line)).not.toMatch(/\*(?!3)/);
+    expect(lines.flatMap(parseRich).filter((r) => r.bold).map((r) => r.text).join(' ')).toBe('systolic and diastolic blood pressure');
+    for (const line of lines) expect(measureText(line, style)).toBeLessThanOrEqual(60);
+  });
+  it('does not divide an emoji, or leave signs of markup when shortening', () => {
+    const family = '👨‍👩‍👧';
+    expect(wrapText(family.repeat(4), style, 30).join('')).toBe(family.repeat(4));
+    for (const line of wrapText(family.repeat(4), style, 30)) expect(line.length % family.length).toBe(0);
+    expect(plainText(truncateText('**A long bold name** of a group', style, 40))).toMatch(/^A long[^*]*…$/);
   });
 });
 

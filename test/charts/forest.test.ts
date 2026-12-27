@@ -65,6 +65,12 @@ describe('forest: reading rows', () => {
     expect(forest.describe(wide, spec({ level: 0.99, analysis: 'pool', method: 'fixed' }), { style: DEFAULT_STYLE }).methods).toContain('The published 95% confidence intervals were converted to 99%');
   });
 
+  it('draws the first rows of a table that is far too long', () => {
+    const { warnings, scene } = drawChart('forest', { analysis: 'pool' }, ESTIMATES, Array.from({ length: 3000 }, (_, i) => [`S${i}`, 1.5, 1.2, 1.9]));
+    expect(warnings.join()).toContain('Only the first 500 of 3000 rows');
+    expect(collectText(scene.nodes, 'arimo').length).toBeLessThan(2100);
+  });
+
   it('refuses impossible counts', () => {
     const r = forestCompute(tableOf(COUNTS, [['A', 5, 4, 1, 10], ['B', 1.5, 10, 2, 10], ['C', 0, 10, 0, 10], ['D', 3, 10, 5, 10]]), spec({ input: 'counts' }));
     expect(r.issues.map((i) => i.message)).toEqual([

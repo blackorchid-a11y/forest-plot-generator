@@ -13,6 +13,7 @@ export const survival: ChartModule<SurvivalSpec, SurvivalResult> = {
   gallery: survivalGallery,
   roles: survivalRoles,
   compute: survivalCompute,
+  coloured: (r, s) => (s.kind === 'competing' && r.allGroups.length < 2 ? r.outcomes.map((o) => o.name) : r.allGroups),
   layout: survivalLayout,
   describe: survivalDescribe,
   editText: (spec, path, value) => {

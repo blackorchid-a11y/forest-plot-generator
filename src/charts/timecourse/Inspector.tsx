@@ -80,7 +80,7 @@ export function TimeInspector({ spec, set, result, style, mapping }: Props) {
             options={[{ value: 'bars', label: 'Bars' }, { value: 'band', label: 'Band' }, { value: 'none', label: 'Hidden' }]} />
         )}
         {spread && several && spec.errors === 'bars' && <SwitchField label="Set groups side by side" checked={spec.dodge} onChange={(dodge) => set({ dodge })} help="Keeps error bars from hiding one another." />}
-        {raw && result.followed && <SwitchField label="A thin line for every subject" checked={spec.subjects} onChange={(subjects) => set({ subjects, ...(!subjects && spec.centre === 'none' ? { centre: 'meanSem' as const } : {}) })} />}
+        {raw && result.followed && <SwitchField label="A thin line for every subject" checked={spec.subjects} onChange={(subjects) => set({ subjects, ...(!subjects && spec.centre === 'none' ? { centre: 'meanCi' as const } : {}) })} />}
         <SwitchField label="Number measured under the axis" checked={spec.showN} onChange={(showN) => set({ showN })} />
         {middle && <SwitchField label="Markers" checked={spec.markers} onChange={(markers) => set({ markers })} />}
         {middle && spec.markers && <SliderField label="Marker size" min={0.4} max={2.5} step={0.05} value={spec.markerSize} format={times} onChange={(markerSize) => set({ markerSize })} />}

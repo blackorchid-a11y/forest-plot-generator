@@ -1,4 +1,4 @@
-import { formatCount, formatFixed, formatInterval, formatPLabel, formatPValue, formatSignificant, MINUS, type NumberFormat } from '@core/format/numbers';
+import { formatCount, formatFixed, formatInterval, formatPLabel, formatSignificant, MINUS, type NumberFormat } from '@core/format/numbers';
 import type { CorrelationMethod } from '@core/stats/correlation';
 import type { PointSet, ScatterResult } from './compute';
 import { comparisonOf, type Curve } from './fit';
@@ -72,4 +72,3 @@ export function statLines(result: ScatterResult, spec: ScatterSpec, label: (grou
   return lines;
 }
 
-export const pText = (p: number | null | undefined, format: NumberFormat): string => (p === null || p === undefined ? '' : formatPValue(p, format));

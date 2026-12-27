@@ -15,6 +15,7 @@ export const groups: ChartModule<GroupsSpec, GroupsResult> = {
   roles: groupsRoles,
   recognise: (headers, body, spec) => recogniseLayout(headers, body, spec, { long: GROUP, label: 'A column for each group', anyCategory: true }),
   compute: groupsCompute,
+  coloured: (r) => (r.clustered ? r.allSubgroups : r.allGroups),
   layout: groupsLayout,
   describe: groupsDescribe,
   editText: (spec, path, value) => {

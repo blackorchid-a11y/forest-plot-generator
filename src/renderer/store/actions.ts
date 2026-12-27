@@ -17,8 +17,9 @@ import { ask, closeDialog } from './ui';
 
 const lookup = (type: Panel['type']) => (isKnownChart(type) ? chartFor(type) : null);
 
+const ONE_COLUMN = { preset: 'general:column', widthMm: 85 };
 const newFigure = (name: string, panels: Panel[], style: FigureStyle = preferredStyle()): Figure =>
-  ({ id: newId('f'), name, title: '', page: { ...DEFAULT_PAGE }, style, panels });
+  ({ id: newId('f'), name, title: '', page: { ...DEFAULT_PAGE, ...(chartFor(panels[0]!.type).compact ? ONE_COLUMN : {}) }, style, panels });
 
 /** Takes in what is still being typed: leaving a cell or a text field saves it. */
 export const commitEditing = (): void => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); };
@@ -58,7 +59,10 @@ function addPanel(panel: Panel, dataset: Dataset | null, where: 'panel' | 'figur
       if (!figure) return;
       figure.panels.push(panel);
       // Two graphs side by side is what most people add a second one for.
-      if (figure.panels.length === 2 && figure.page.columns === 1) figure.page.columns = panel.type === 'forest' || figure.panels[0]!.type === 'forest' ? 1 : 2;
+      if (figure.panels.length === 2 && figure.page.columns === 1) {
+        figure.page.columns = panel.type === 'forest' || figure.panels[0]!.type === 'forest' ? 1 : 2;
+        if (figure.page.preset === ONE_COLUMN.preset) Object.assign(figure.page, { preset: DEFAULT_PAGE.preset, widthMm: DEFAULT_PAGE.widthMm });
+      }
     });
     selectPanel(panel.id);
     return;

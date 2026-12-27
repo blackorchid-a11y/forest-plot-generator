@@ -24,6 +24,14 @@ describe('scatter: analysis', () => {
     expect([p.f, p.p, p.r2]).toEqual([NaN, NaN, NaN]);
   });
 
+  it('moves a legend that would cover points', () => {
+    const cells = Array.from({ length: 961 }, (_, i) => [i % 31, Math.floor(i / 31), i % 2 ? 'a' : 'b']);
+    const { warnings } = drawChart('scatter', { legend: 'inside-top-left', fit: 'none' }, ['x', 'y', 'group'], cells);
+    expect(warnings.join()).toContain('stands above the graph');
+    const free = drawChart('scatter', { legend: 'inside-top-left', fit: 'none' }, ['x', 'y', 'group'], [[0, 0, 'a'], [10, 1, 'b'], [10, 10, 'a']]);
+    expect(free.warnings).toEqual([]);
+  });
+
   it('points out groups that run against the whole', () => {
     const cells = [1, 2, 3, 4].flatMap((i) => [[i, 5 - i, 'a'], [i + 10, 25 - i, 'b']]);
     expect(scatterCompute(tableOf(['x', 'y', 'group'], cells), spec()).issues.map((i) => i.message).join()).toContain('runs the other way');

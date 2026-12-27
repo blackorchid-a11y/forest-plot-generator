@@ -1,6 +1,6 @@
 import type { AxisOptions } from '@core/axis/scale';
 import type { LayoutContext, PanelLayout } from '@core/chart/contract';
-import type { BelowPlot, Frame, FrameSpec } from '@core/chart/frame';
+import { type BelowPlot, type Frame, type FrameSpec, withClearLegend } from '@core/chart/frame';
 import { alongLine, type LabelRequest, placeLabels } from '@core/chart/pointLabels';
 import { resolveSeries, type Series, seriesLegend, seriesTarget } from '@core/chart/series';
 import { layoutFrameWithText, type Mark } from '@core/chart/statText';
@@ -15,7 +15,7 @@ import { type Dot, dotLook, drawBubbles, drawDots, keySizes } from './points';
 import type { ScatterSpec } from './spec';
 import { FIT_NAMES, statLines } from './text';
 
-const REFERENCE = '#6B747D';
+const REFERENCE = '#737373';
 const IDENTITY_DASH = [4, 2.4];
 
 /** The groups as drawn. A graph without groups has one, in the colour chosen for the points. */
@@ -33,7 +33,10 @@ interface DrawnCurve {
   prediction: { upper: Point[]; lower: Point[] } | null;
 }
 
-export function scatterLayout(result: ScatterResult, spec: ScatterSpec, ctx: LayoutContext): PanelLayout {
+export const scatterLayout = (result: ScatterResult, spec: ScatterSpec, ctx: LayoutContext): PanelLayout =>
+  withClearLegend(spec, (s) => drawGraph(result, s, ctx));
+
+function drawGraph(result: ScatterResult, spec: ScatterSpec, ctx: LayoutContext): PanelLayout {
   const { style, sizes } = ctx;
   const { points, logX, logY } = result;
   const series = scatterSeries(result, spec, ctx);

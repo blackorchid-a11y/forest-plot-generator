@@ -130,7 +130,8 @@ export function svgElement(node: SceneNode, ink: string, options: ElementOptions
           }]
         });
       }
-      children.push(...node.children.map((child) => svgElement(child, ink, options)));
+      // Not spread into push: a very large figure would exceed the number of arguments.
+      for (const child of node.children) children.push(svgElement(child, ink, options));
       return { tag: 'g', attrs, children };
     }
   }
@@ -177,7 +178,7 @@ export function sceneToSvg(scene: Scene, { fonts = 'named', fontCss = '' }: SvgO
   if (scene.description) parts.push(`<desc>${escape(scene.description)}</desc>`);
   if (fontCss) parts.push(`<style>${fontCss}</style>`);
   if (scene.background) parts.push(`<rect width="${w}" height="${h}" fill="${escape(scene.background)}"/>`);
-  parts.push(...scene.nodes.map((node) => write(svgElement(node, scene.ink))));
+  for (const node of scene.nodes) parts.push(write(svgElement(node, scene.ink)));
   parts.push('</svg>');
   return parts.join('\n');
 }

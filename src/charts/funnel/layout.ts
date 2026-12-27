@@ -1,6 +1,6 @@
 import type { Domain } from '@core/axis/scale';
 import type { LayoutContext, PanelLayout } from '@core/chart/contract';
-import { type Frame, type FrameSpec, layoutFrame, type NumericAxis } from '@core/chart/frame';
+import { type Frame, type FrameSpec, layoutFrame, type NumericAxis, withClearLegend } from '@core/chart/frame';
 import { alongLine, type LabelRequest, placeLabels } from '@core/chart/pointLabels';
 import { resolveSeries, type Series, seriesLegend } from '@core/chart/series';
 import { layoutFrameWithText, type Mark } from '@core/chart/statText';
@@ -18,11 +18,11 @@ import { statLines } from './text';
 /** Significance regions from the middle outwards: two-sided P at the outer edge, and the shade. */
 const CONTOURS = [
   { p: 0.1, z: 1.6448536269514722, fill: '#FFFFFF' },
-  { p: 0.05, z: 1.959963984540054, fill: '#C3C8CE' },
-  { p: 0.01, z: 2.5758293035489004, fill: '#DBDFE3' },
-  { p: 0, z: Infinity, fill: '#EFF1F3' }
+  { p: 0.05, z: 1.959963984540054, fill: '#C8C8C8' },
+  { p: 0.01, z: 2.5758293035489004, fill: '#DEDEDE' },
+  { p: 0, z: Infinity, fill: '#F1F1F1' }
 ];
-const NULL_LINE = '#8A929B';
+const NULL_LINE = '#8F8F8F';
 
 export const xTitle = (spec: FunnelSpec): string => measureLong(spec);
 export const yTitle = (spec: FunnelSpec, ratio: boolean): string => {
@@ -31,7 +31,10 @@ export const yTitle = (spec: FunnelSpec, ratio: boolean): string => {
   return spec.yShows === 'n' ? 'Number of participants' : spec.yShows === 'precision' ? `Precision (1/SE${of})` : `Standard error${of}`;
 };
 
-export function funnelLayout(result: FunnelResult, spec: FunnelSpec, ctx: LayoutContext): PanelLayout {
+export const funnelLayout = (result: FunnelResult, spec: FunnelSpec, ctx: LayoutContext): PanelLayout =>
+  withClearLegend(spec, (s) => drawGraph(result, s, ctx));
+
+function drawGraph(result: FunnelResult, spec: FunnelSpec, ctx: LayoutContext): PanelLayout {
   const { style, sizes } = ctx;
   const { ratio, studies, centre, fill, extra } = result;
   const f = ratio ? Math.exp : (v: number) => v;
@@ -122,7 +125,7 @@ export function funnelLayout(result: FunnelResult, spec: FunnelSpec, ctx: Layout
   if (withLimits) {
     const { left, right } = pseudo(frame);
     const dashed = { stroke: style.ink, strokeWidth: style.axisWidth, dash: [3, 2.2], target: 'funnel.regions' };
-    if (spec.shade && !withContours) frame.back.unshift(group([path(band(left, right), { fill: '#F0F3F6', target: 'funnel.regions' })], { clip: plot }));
+    if (spec.shade && !withContours) frame.back.unshift(group([path(band(left, right), { fill: '#F3F3F3', target: 'funnel.regions' })], { clip: plot }));
     data.push(path(polyline(left), dashed), path(polyline(right), dashed));
   }
   for (const v of verticals) {
@@ -204,7 +207,7 @@ function legendEntries(result: FunnelResult, spec: FunnelSpec, ctx: LayoutContex
     CONTOURS.forEach((c, i) => {
       const inner = CONTOURS[i - 1]?.p;
       const label = inner === undefined ? `${pSymbol} > ${p(c.p)}` : c.p === 0 ? `${pSymbol} < ${p(inner)}` : `${p(c.p)} < ${pSymbol} < ${p(inner)}`;
-      entries.push({ key: 'swatch', label, color: '#9AA1A9', fill: c.fill, target: 'funnel.regions' });
+      entries.push({ key: 'swatch', label, color: '#A0A0A0', fill: c.fill, target: 'funnel.regions' });
     });
   }
   return entries;

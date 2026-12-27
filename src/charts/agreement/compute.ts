@@ -1,6 +1,6 @@
 import { readNumber } from '@core/data/read';
 import type { BaseResult, Issue } from '@core/chart/contract';
-import { distinct, seriesStyle } from '@core/chart/series';
+import { distinct, nameGroups, seriesStyle } from '@core/chart/series';
 import type { TableView } from '@core/data/dataset';
 import { typedDecimals } from '@core/data/parse';
 import { unitOf, withoutUnit } from '@core/format/units';
@@ -92,6 +92,7 @@ interface Measured {
 
 export function agreementCompute(table: TableView, spec: AgreementSpec): AgreementResult {
   const issues: Issue[] = [];
+  const groupCells = nameGroups(table.rows.map((r) => r.text('group')));
   const note = (message: string) => issues.push({ severity: 'info', message });
   const heading = (role: string, fallback: string) => table.columns(role)[0]?.name.trim() || fallback;
   const [headA, headB] = [heading('x', 'Method A'), heading('y', 'Method B')];
@@ -99,7 +100,7 @@ export function agreementCompute(table: TableView, spec: AgreementSpec): Agreeme
   const plain = (name: string) => (shared ? withoutUnit(name) : name);
   const result: AgreementResult = {
     issues, a: spec.nameA.trim() || plain(headA), b: spec.nameB.trim() || plain(headB), unit: spec.unit.trim() || shared,
-    names: distinct(table.rows.map((r) => r.text('group')).filter(Boolean)), points: [], method: spec.limits, repeats: null, subjects: 0, pairs: 0, missing: 0,
+    names: distinct(groupCells).filter(Boolean), points: [], method: spec.limits, repeats: null, subjects: 0, pairs: 0, missing: 0,
     limits: null, curve: null, trend: null, components: null, sd: NaN, normality: null, test: null, icc: null, concordance: null, repeatability: null, asOneMethod: null,
     acceptance: null, byGroup: [], decimals: 2
   };
@@ -110,14 +111,14 @@ export function agreementCompute(table: TableView, spec: AgreementSpec): Agreeme
   }
 
   // ------------------------------------------------------------- the values
-  const all: Measured[] = table.rows.map((row) => {
+  const all: Measured[] = table.rows.map((row, i) => {
     const read = (role: 'x' | 'y') => {
       const cell = readNumber(row, role);
       if (cell.problem) issues.push({ severity: 'warning', message: `Row ${row.index + 1}: ${cell.problem}`, rowId: row.id, role });
       return cell.value;
     };
     // A row without a subject is somebody else.
-    return { rowId: row.id, row: row.index, subject: row.text('id') || `row ${row.id}`, group: row.text('group'), a: read('x'), b: read('y') };
+    return { rowId: row.id, row: row.index, subject: row.text('id') || `row ${row.id}`, group: groupCells[i]!, a: read('x'), b: read('y') };
   });
   const measured = all.filter((m) => !m.group || !seriesStyle(spec.groups, m.group).hidden);
   const subjects = groupBy(measured.filter((m) => m.a !== null || m.b !== null));

@@ -1,6 +1,6 @@
 import { readNumber } from '@core/data/read';
 import type { Issue } from '@core/chart/contract';
-import { distinct, nameGroups, seriesStyle } from '@core/chart/series';
+import { distinct, seriesStyle } from '@core/chart/series';
 import { columnNames, type RowView, type TableView } from '@core/data/dataset';
 import { sum } from '@core/stats/summary';
 import { type CategoriesSpec, PAIR } from './spec';
@@ -62,19 +62,27 @@ function tally(entries: readonly Entry[], order?: { categories?: string[]; group
   };
 }
 
+/** Rows without a group cannot be compared with the others. */
+const withoutGroup = (count: number): Issue =>
+  ({ severity: 'warning', message: `${count} ${count === 1 ? 'row has' : 'rows have'} no group and ${count === 1 ? 'is' : 'are'} left out.`, role: 'group' });
+
 /** One row per patient, or one row per combination with its count. */
 function readLong(table: TableView, { input, groups: settings }: CategoriesSpec, issues: Issue[]): Tally {
-  const groups = nameGroups(table.rows.map((r) => r.text('group')));
+  const groups = table.rows.map((r) => r.text('group'));
+  const grouped = groups.some(Boolean);
   const strata = table.rows.map((r) => r.text('stratum') || 'Not given');
   const entries: (Entry & { id: string })[] = [];
   let missing = 0;
+  let loose = 0;
   table.rows.forEach((row, i) => {
     const category = row.text('category');
     const count = input === 'raw' ? 1 : readCount(row, 'count', issues);
     if (!category) missing += 1;
+    else if (grouped && !groups[i]) loose += 1;
     else if (input !== 'raw' && !row.text('count')) issues.push({ severity: 'warning', message: `Row ${row.index + 1}: the number of patients is missing, so the row is left out.`, rowId: row.id, role: 'count' });
     else if (count !== null) entries.push({ category, group: groups[i]!, count, stratum: strata[i]!, id: row.text('id') });
   });
+  if (loose) issues.push(withoutGroup(loose));
   if (entries.length && missing) {
     issues.push({ severity: 'info', message: `${missing} ${missing === 1 ? 'row is' : 'rows are'} left out because the category is missing.` });
   }
@@ -164,7 +172,9 @@ function readPaired(table: TableView, issues: Issue[]): Tally {
 }
 
 function readEvents(table: TableView, issues: Issue[]): Tally {
-  const groups = nameGroups(table.rows.map((r) => r.text('group')));
+  const groups = table.rows.map((r) => r.text('group'));
+  const grouped = groups.some(Boolean);
+  let loose = 0;
   const entries = table.rows.flatMap((row, i) => {
     const events = readCount(row, 'events', issues);
     const n = readCount(row, 'n', issues);
@@ -178,8 +188,13 @@ function readEvents(table: TableView, issues: Issue[]): Tally {
       issues.push({ severity: 'warning', message: `Row ${row.index + 1}: ${n === 0 ? 'the total is 0' : 'more patients with the event than in total'}.`, rowId: row.id, role: n === 0 ? 'n' : 'events' });
       return [];
     }
+    if (grouped && !groups[i]) {
+      loose += 1;
+      return [];
+    }
     return [{ category: row.text('label'), group: groups[i]!, events, n }];
   });
+  if (loose) issues.push(withoutGroup(loose));
   const categories = distinct(entries.map((e) => e.category));
   const names = distinct(entries.map((e) => e.group));
   const [counts, totals] = [zeros(categories.length, names.length), zeros(categories.length, names.length)];

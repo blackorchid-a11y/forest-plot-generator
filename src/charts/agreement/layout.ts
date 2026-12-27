@@ -12,9 +12,9 @@ import type { AgreementResult } from './compute';
 import type { AgreementSpec } from './spec';
 import { acceptText, axisTitles, differenceText, equation, intervalText, lineNames } from './text';
 
-const GUIDE = '#8A929B';
+const GUIDE = '#8F8F8F';
 /** The acceptable difference, apart from anything that was measured. */
-const acceptColor = (style: LayoutContext['style']): string => (style.palette === 'grey' ? '#59616A' : '#2E7D5B');
+const acceptColor = (style: LayoutContext['style']): string => (style.palette === 'grey' ? '#606060' : '#2E7D5B');
 const ASPECT = 0.7;
 /** Lowest plotting area in points: what a free height is raised to, and below which (or as narrow) parts are dropped. */
 const COMFORTABLE = 85;

@@ -15,6 +15,7 @@ export const categories: ChartModule<CategoriesSpec, CategoriesResult> = {
   roles: categoriesRoles,
   recognise: recogniseCategories,
   compute: categoriesCompute,
+  coloured: (r) => (r.alongGroups && r.allCategories.length > 1 ? r.allCategories : r.allGroups),
   layout: categoriesLayout,
   describe: categoriesDescribe,
   editText: (spec, path, value) => {

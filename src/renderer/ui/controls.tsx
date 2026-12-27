@@ -70,6 +70,8 @@ export interface SectionProps {
 
 const openSections = new Map<string, boolean>();
 
+const FIRST_OPEN = 3;
+
 export function Section({ title, targets = [], defaultOpen = true, children }: SectionProps) {
   const [open, setOpen] = useState(openSections.get(title) ?? defaultOpen);
   const focus = useContext(FocusContext);
@@ -80,6 +82,14 @@ export function Section({ title, targets = [], defaultOpen = true, children }: S
     openSections.set(title, next);
     setOpen(next);
   };
+  // A long list of settings starts with only its first sections open.
+  useLayoutEffect(() => {
+    const list = ref.current?.parentElement;
+    if (!list?.hasAttribute('data-long') || openSections.has(title)) return;
+    const place = [...list.children].filter((c) => c.classList.contains('section')).indexOf(ref.current!);
+    if (place >= FIRST_OPEN) setOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once
+  }, []);
   useLayoutEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the click happened outside React, in the figure
     if (hit) toggle(true);
@@ -358,7 +368,6 @@ export function ColorField({ label, help, ...input }: FieldBase & { value: strin
 }
 
 /** Fields that only make sense together, side by side. */
-export const FieldRow = ({ children }: { children: ReactNode }) => <div className="field-row">{children}</div>;
 
 /** A short explanation inside a section. */
 export const Hint = ({ children }: { children: ReactNode }) => <p className="hint">{children}</p>;

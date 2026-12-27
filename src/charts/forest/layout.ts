@@ -2,7 +2,7 @@ import { plainText } from '@core/text/rich';
 import { drawXAxis, xAxisSize } from '@core/axis/draw';
 import { makeScale, resolveDomain, type Scale } from '@core/axis/scale';
 import type { LayoutContext, PanelLayout } from '@core/chart/contract';
-import { formatFixed, formatInterval, formatPLabel, formatSignificant } from '@core/format/numbers';
+import { formatCount, formatFixed, formatInterval, formatPLabel, formatSignificant } from '@core/format/numbers';
 import { diamond, line, marker, path, polyline, rect, text } from '@core/scene/build';
 import type { SceneNode } from '@core/scene/types';
 import { inkOn, seriesColor, textSizes, type TextSizes } from '@core/style';
@@ -70,15 +70,20 @@ const testText = (pooled: PooledRow, ctx: LayoutContext): string => {
   return `Test for overall effect: ${unbroken(`${name} = ${formatFixed(statistic, 2, numbers)} (${formatPLabel(p, numbers)})`)}`;
 };
 
+/** A forest plot of more rows is not a figure any more, and would keep the app busy. */
+const MOST_ROWS = 500;
+
 function buildLines(result: ForestResult, spec: ForestSpec, ctx: LayoutContext): Line[] {
   const lines: Line[] = [];
   const named = result.sections.filter((s) => s.name);
   const note = (value: string, indent: boolean) => { if (value) lines.push({ kind: 'note', value, indent }); };
+  let drawn = 0;
   result.sections.forEach((section, i) => {
     if (i > 0) lines.push({ kind: 'space', size: 0.55 });
     if (section.name) lines.push({ kind: 'section', section });
     const indent = Boolean(section.name) && spec.indent;
-    for (const row of section.rows) lines.push({ kind: 'row', row, indent, sectionIndex: Math.max(0, named.indexOf(section)) });
+    for (const row of section.rows.slice(0, Math.max(0, MOST_ROWS - drawn))) lines.push({ kind: 'row', row, indent, sectionIndex: Math.max(0, named.indexOf(section)) });
+    drawn += section.rows.length;
     if (section.pooled) {
       lines.push({
         kind: 'pooled', pooled: section.pooled, label: 'Subtotal', indent, overall: false, sectionIndex: named.indexOf(section),
@@ -329,7 +334,7 @@ export function forestLayout(result: ForestResult, spec: ForestSpec, ctx: Layout
       continue;
     }
     if (spec.stripes && item.kind === 'row') {
-      if (shaded % 2 === 0) shades.push(rect(0, y, width, rowHeight, { fill: '#F2F4F6', target: `row:${item.row.id}` }));
+      if (shaded % 2 === 0) shades.push(rect(0, y, width, rowHeight, { fill: '#F4F4F4', target: `row:${item.row.id}` }));
       shaded += 1;
     } else if (item.kind === 'section') shaded = 0;
 
@@ -358,7 +363,7 @@ export function forestLayout(result: ForestResult, spec: ForestSpec, ctx: Layout
       } else if (cell.text) {
         const x = column.align === 'end' ? column.x + column.width : column.x;
         data.push(text(x, middle + shift, cell.text, sizes.body, {
-          anchor: column.align, bold: heavy, target, color: cell.text === 'Not estimable' ? '#6B747D' : undefined
+          anchor: column.align, bold: heavy, target, color: cell.text === 'Not estimable' ? '#737373' : undefined
         }));
       }
     }
@@ -407,7 +412,7 @@ export function forestLayout(result: ForestResult, spec: ForestSpec, ctx: Layout
   if (spec.axis.grid) {
     for (const tick of scale.ticks) {
       if (tick === result.nullValue) continue;
-      back.push(line(scale.at(tick), headerHeight, scale.at(tick), base, { stroke: '#DADDE1', strokeWidth: Math.max(0.35, style.axisWidth * 0.7), target: 'axis.x' }));
+      back.push(line(scale.at(tick), headerHeight, scale.at(tick), base, { stroke: '#DDDDDD', strokeWidth: Math.max(0.35, style.axisWidth * 0.7), target: 'axis.x' }));
     }
   }
   if (spec.showNull && scale.contains(result.nullValue)) {
@@ -439,6 +444,8 @@ export function forestLayout(result: ForestResult, spec: ForestSpec, ctx: Layout
   }
 
   const warnings: string[] = [];
+  const total = result.sections.reduce((a, s) => a + s.rows.length, 0);
+  if (total > MOST_ROWS) warnings.push(`Only the first ${MOST_ROWS} of ${formatCount(total)} rows are drawn, which is already more than a page can hold. A pooled result includes them all.`);
   if (fit.sizes.body < style.fontSize * 0.9) warnings.push(`The columns need more room than this width gives, so the text was reduced to ${sizes.body.toFixed(1)} pt. Hide a column or use a wider page.`);
   if (columns.length < defs.length) {
     const lost = defs.filter((d) => !columns.some((c) => c.key === d.key)).map((d) => `“${plainText(d.title.replace(/\n/g, ' ')) || d.key}”`);

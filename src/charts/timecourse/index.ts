@@ -15,6 +15,7 @@ export const timecourse: ChartModule<TimeSpec, TimeResult> = {
   roles: timeRoles,
   recognise: (headers, body, spec) => recogniseLayout(headers, body, spec, { long: TIME, label: 'A column for each time' }),
   compute: timeCompute,
+  coloured: (r) => r.allGroups,
   layout: timeLayout,
   describe: timeDescribe,
   editText: (spec, path, value) => {

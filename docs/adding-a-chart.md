@@ -20,6 +20,10 @@ data table ──► compute ──► layout ──► Scene ──► screen, 
 | `index.ts` | the `ChartModule` | the files above |
 | `Inspector.tsx` | the settings panel | also React and `@ui/index` |
 
+What several graphs share but `core` has no use for is in `src/charts/shared/`
+(reading measurements, kinds of centre and spread, wording of tests and stars, room for
+brackets).
+
 Register the module in `src/charts/registry.ts` and the panel in
 `src/charts/inspectors.ts`. Statistics that are not tied to one graph live in
 `src/core/stats/`, with a file per topic. ESLint stops `core` and the pure chart
@@ -28,8 +32,9 @@ files from importing React, Node or the app.
 ## Rules
 
 **Data.** Cells are the text the user typed. Read them with
-`row.number('role')` → `{ value, problem }`, `row.text('role')`, `parseBinary`
-(`core/data/parse.ts`). An empty cell is missing data; a cell that cannot be
+`readNumber(row, 'role')` → `{ value, problem }` (`core/data/read.ts`; `parseCount` for
+whole numbers), `row.text('role')`, `parseBinary` (`core/data/parse.ts`).
+"<5" is not 5: only P values may have a bound (`row.number`). An empty cell is missing data; a cell that cannot be
 read is an `Issue` with `rowId` and `role` (the table flags the cell) and is
 left out: never guess, never throw. If nothing can be drawn, set
 `result.empty` to one sentence that says what to do next. Anything a reader or
@@ -39,7 +44,7 @@ broken) is an issue with severity `warning` or `info`.
 One table can feed several graphs, and columns keep their part when the graph
 type changes, so use the same role keys for the same thing: `label` (name of a
 row), `group`, `value`, `time`, `event`, `id` (patient or subject), `x`, `y`,
-`stratum`, `mean`, `sd`, `n`, `estimate`, `low`, `high`. Give every role the
+`stratum`, `outcome`, `subgroup`, `mean`, `sd`, `n`, `estimate`, `low`, `high`. Give every role the
 header names people really use as `aliases` (lower case, letters and digits
 only).
 
@@ -68,7 +73,8 @@ X-y graphs use `layoutFrame` (`core/chart/frame.ts`), which handles axes,
 titles, legend, notes, panel alignment and the space below the axis. It repeats
 until sizes settle, so what you pass must depend only on the width and height it
 gives you. Check what it had to give up and say so: `namesCut` (category names
-shortened), `categorySize` (their size), `legendMoved` (use `LEGEND_MOVED`).
+shortened), `categorySize` (their size), `legendMoved` (use `LEGEND_MOVED`). Wrap the
+layout in `withClearLegend`, so that a legend inside the plot never lies over data.
 
 **Editing in the figure.** Give shapes a `target` (`axis.x`, `legend`,
 `series:<name>`, `row:<id>` or a name of your own, such as `roc.cutoff`): clicking
@@ -79,8 +85,11 @@ setting, `cell.<rowId>.<role>` for a table cell, or your own path handled by
 
 **Groups.** Use `seriesField`, `resolveSeries` and `seriesLegend`
 (`core/chart/series.ts`) with `<SeriesList>` in the inspector. A group's colour
-belongs to its name and does not change when groups are reordered or hidden.
-Hidden groups are left out of the drawing *and* the tests.
+belongs to its name and does not change when groups are reordered or hidden; list
+the names in `coloured`, so that it is also the same in every graph of a figure.
+Hidden groups are left out of the drawing *and* the tests. Rows without a group
+are left out with a warning where groups are compared, and shown as "No group"
+(`nameGroups`) where every point is drawn.
 
 **Words.** British spelling, sentence case, plain words: the reader is a
 clinician, not a statistician or a programmer. Controls say what they do

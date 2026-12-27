@@ -12,7 +12,7 @@ import type { Corner, SurvivalSpec } from './spec';
 import { blockNotes, isEmpty, measureBlock, type MeasuredBlock, statsBlock, usedTimes } from './statsBlock';
 import { medianName } from './wording';
 
-const QUIET = '#6B747D';
+const QUIET = '#737373';
 
 export function survivalLayout(result: SurvivalResult, spec: SurvivalSpec, ctx: LayoutContext): PanelLayout {
   const { style, sizes } = ctx;

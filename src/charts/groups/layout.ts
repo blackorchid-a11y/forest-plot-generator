@@ -1,5 +1,5 @@
 import type { LayoutContext, PanelLayout } from '@core/chart/contract';
-import { type CategoricalAxis, type Frame, layoutFrame, type NumericAxis } from '@core/chart/frame';
+import { type CategoricalAxis, type Frame, layoutFrame, type NumericAxis, withClearLegend } from '@core/chart/frame';
 import { resolveSeries, type Series, seriesLegend, seriesTarget } from '@core/chart/series';
 import { LEGEND_MOVED, type LegendEntry } from '@core/legend';
 import { group, line } from '@core/scene/build';
@@ -45,7 +45,10 @@ interface Drawing {
   width: number;
 }
 
-export function groupsLayout(result: GroupsResult, spec: GroupsSpec, ctx: LayoutContext): PanelLayout {
+export const groupsLayout = (result: GroupsResult, spec: GroupsSpec, ctx: LayoutContext): PanelLayout =>
+  withClearLegend(spec, (s) => drawGraph(result, s, ctx));
+
+function drawGraph(result: GroupsResult, spec: GroupsSpec, ctx: LayoutContext): PanelLayout {
   const { style, sizes } = ctx;
   const { cells, groups, subgroups, display } = result;
   const upright = spec.orientation === 'vertical';

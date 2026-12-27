@@ -41,7 +41,7 @@ export const PALETTES: Record<PaletteId, Palette> = {
     id: 'grey',
     label: 'Greyscale',
     note: 'For journals that charge for colour. Line and marker styles tell groups apart.',
-    colors: ['#1A1A1A', '#7A7A7A', '#B0B0B0', '#4D4D4D', '#969696', '#C8C8C8', '#333333', '#646464']
+    colors: ['#111111', '#5A5A5A', '#8A8A8A', '#363636', '#737373', '#A0A0A0', '#222222', '#484848']
   }
 };
 
@@ -68,6 +68,8 @@ export interface FigureStyle {
   numbers: NumberFormat;
   panelLetters: PanelLetterStyle;
   background: 'white' | 'none';
+  /** Worked out for a figure of several graphs and never saved: the colour place of each group, so that a name has one colour in all of them. */
+  slots?: Map<string, number>;
 }
 
 export const DEFAULT_STYLE: FigureStyle = {

@@ -186,10 +186,17 @@ describe('categories: drawing', () => {
     }
   });
 
+  it('leaves rows without a group out, and says so', () => {
+    const r = categoriesCompute(tableOf(['category', 'group'], [['Yes', 'A'], ['No', 'A'], ['Yes', ''], ['No', 'B']]), spec({ input: 'raw' }));
+    expect(r.allGroups).toEqual(['A', 'B']);
+    expect(r.issues.map((i) => i.message)).toContain('1 row has no group and is left out.');
+  });
+
   it('writes numbers where they fit, and says when asked-for numbers do not', () => {
     const rows = [['Common', 'A', 96], ['Rare', 'A', 1], ['Middle', 'A', 40]];
     const draw = (values: string) => drawChart('categories', { input: 'counts', display: 'full', values }, ['category', 'group', 'count'], rows, { widthMm: 84 });
-    expect(draw('auto').warnings).toEqual([]);
+    expect(draw('auto').warnings.join()).toMatch(/^1 part is too small/);
+    expect(draw('none').warnings).toEqual([]);
     expect(draw('both').warnings.join()).toMatch(/too small/);
     expect(texts(draw('both').scene)).toContain('96 (70%)');
   });

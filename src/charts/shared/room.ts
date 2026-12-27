@@ -26,37 +26,3 @@ export function insideLegend(frame: Frame, entries: LegendEntry[], ctx: LayoutCo
   const highSide = upright ? position.includes('top') : position.endsWith('right');
   return { from: atStart ? first : last - span, to: atStart ? first + span : last, height: highSide ? (upright ? plot.height : plot.width) : upright ? size.height + pad : size.width + pad };
 }
-
-/**
- * Moves things apart that want to stand at `wanted` (their middles), each as
- * little as possible, within the limits. Null when they do not all fit.
- */
-export function spread(wanted: readonly number[], sizes: readonly number[], low: number, high: number): number[] | null {
-  if (sizes.reduce((a, b) => a + b, 0) > high - low + 1e-6) return null;
-  const order = wanted.map((_, i) => i).sort((a, b) => wanted[a]! - wanted[b]!);
-  // Blocks of touching things; each stands where its members want to be on average.
-  const blocks: { members: number[]; size: number; start: number }[] = [];
-  const settle = (members: number[]) => {
-    let size = 0;
-    let sum = 0;
-    for (const i of members) {
-      sum += wanted[i]! - (size + sizes[i]! / 2);
-      size += sizes[i]!;
-    }
-    return { members, size, start: Math.max(low, Math.min(high - size, sum / members.length)) };
-  };
-  for (const i of order) {
-    let block = settle([i]);
-    while (blocks.length && blocks.at(-1)!.start + blocks.at(-1)!.size > block.start + 1e-9) block = settle([...blocks.pop()!.members, ...block.members]);
-    blocks.push(block);
-  }
-  const out = [...wanted];
-  for (const { members, start } of blocks) {
-    let at = start;
-    for (const i of members) {
-      out[i] = at + sizes[i]! / 2;
-      at += sizes[i]!;
-    }
-  }
-  return out;
-}

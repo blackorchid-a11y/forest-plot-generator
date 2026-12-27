@@ -1,4 +1,4 @@
-import { spread } from '@charts/shared/room';
+import { spreadLabels } from '@core/chart/spread';
 import type { Scale } from '@core/axis/scale';
 import type { LayoutContext } from '@core/chart/contract';
 import type { BelowPlot } from '@core/chart/frame';
@@ -42,7 +42,7 @@ const lineStep = (size: number): number => lineHeight(size) * 0.98;
 /** Heights of the names, each as near its line as the others allow, or null when they do not fit above one another. */
 export function placeEnds(plan: EndPlan, wanted: readonly number[], plot: Rect): { at: number[]; moved: boolean } | null {
   const step = lineStep(plan.size);
-  const at = spread(wanted, plan.lines.map((l) => l.length * step), plot.y - plan.size * 0.3, plot.y + plot.height + plan.size * 0.3);
+  const at = spreadLabels(wanted.map((at, i) => ({ at, height: plan.lines[i]!.length * step })), plot.y - plan.size * 0.3, plot.y + plot.height + plan.size * 0.3);
   return at && { at, moved: at.some((y, i) => Math.abs(y - wanted[i]!) > step * 0.55) };
 }
 
@@ -104,7 +104,7 @@ export function fitting(at: readonly number[], widths: readonly number[], gap: n
 }
 
 /** A table under the axis with the number measured at each time. */
-export function countTable(result: TimeResult, series: readonly Series[], xOf: (plot: Rect, axis: Scale | null, time: number) => number, first: number, ctx: LayoutContext): BelowPlot {
+export function countTable(result: TimeResult, series: readonly Series[], xOf: (plot: Rect, axis: Scale | null, time: number) => number, first: number, ctx: LayoutContext): BelowPlot & { missing: () => number } {
   const { style, sizes } = ctx;
   const font = { family: style.font, size: sizes.small };
   const step = lineHeight(sizes.small);
@@ -116,7 +116,9 @@ export function countTable(result: TimeResult, series: readonly Series[], xOf: (
   const gap = sizes.small * 0.5;
   const top = sizes.small * 0.6;
   const heading = alone ? 0 : step * 1.05;
+  let missing = 0;
   return {
+    missing: () => missing,
     height: top + heading + names.reduce((a, n) => a + n.length * step, 0) + 1,
     left: Math.max(0, nameWidth + gap * 1.4 + (wide[0] ?? 0) / 2 - first),
     draw: (plot, start, axis) => {
@@ -129,6 +131,7 @@ export function countTable(result: TimeResult, series: readonly Series[], xOf: (
       }
       const inside = result.places.map((_, t) => t).filter((t) => at[t]! >= plot.x - 0.5 && at[t]! <= plot.x + plot.width + 0.5);
       const shown = fitting(inside.map((t) => at[t]!), inside.map((t) => wide[t]!), gap).map((i) => inside[i]!);
+      missing = inside.length - shown.length;
       series.forEach((s, g) => {
         names[g]!.forEach((value, k) => nodes.push(text(0, y + step * (k + 0.78), value, sizes.small, {
           target: alone ? 'time.counts' : seriesTarget(s.name), edit: !alone && names[g]!.length === 1 ? seriesTarget(s.name) : undefined

@@ -45,6 +45,8 @@ export interface LayoutContext extends DrawContext {
 }
 
 export interface PanelLayout {
+  /** A legend inside the plotting area lies over data. */
+  legendCovers?: boolean;
   width: number;
   height: number;
   nodes: SceneNode[];
@@ -100,12 +102,16 @@ export interface ChartModule<S, R extends BaseResult> {
   name: string;
   spec: Field<S>;
   gallery: GalleryEntry<S>[];
+  /** Reads best at the width of one journal column when it stands alone. */
+  compact?: boolean;
   /** The columns this chart reads, which can depend on the settings. */
   roles: (spec: S) => RoleDef[];
   /** Settings that a table pasted or imported makes clear, such as how its columns are arranged. */
   recognise?: (headers: readonly string[], body: TextTable, spec: S) => Recognised<S>;
   /** Pure. Bad cells become issues; this never throws because of data. */
   compute: (table: TableView, spec: S) => R;
+  /** Names of the groups that have a colour each, in data order. A figure gives the same name the same colour in all its graphs. */
+  coloured?: (result: R, spec: S) => readonly string[];
   /** Pure. */
   layout: (result: R, spec: S, ctx: LayoutContext) => PanelLayout;
   describe: (result: R, spec: S, ctx: Pick<DrawContext, 'style'>) => Description;

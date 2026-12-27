@@ -13,6 +13,8 @@ export const agreement: ChartModule<AgreementSpec, AgreementResult> = {
   gallery: agreementGallery,
   roles: agreementRoles,
   compute: agreementCompute,
+  compact: true,
+  coloured: (r) => r.names,
   layout: agreementLayout,
   describe: agreementDescribe,
   editText: (spec, path, value) => {

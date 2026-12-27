@@ -1,6 +1,6 @@
 import { seriesField } from '@core/chart/series';
 import type { RoleDef } from '@core/data/dataset';
-import { LEGEND_POSITIONS } from '@core/legend';
+import { legendField } from '@core/legend';
 import { axisField, bool, type Infer, num, object, oneOf, optionalColor, optionalNum, str } from '@core/spec';
 
 export const agreementSpec = object({
@@ -36,7 +36,7 @@ export const agreementSpec = object({
   /** Null for less ink the more points there are. */
   opacity: optionalNum({ min: 0.05, max: 1 }),
   color: optionalColor(),
-  legend: oneOf(LEGEND_POSITIONS.map((p) => p.value), 'top'),
+  legend: legendField('top'),
   x: axisField(),
   y: axisField(),
   box: bool(false),

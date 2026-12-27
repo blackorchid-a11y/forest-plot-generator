@@ -30,7 +30,10 @@ export interface Series {
 /** Distinct names in the order in which they first appear. */
 export const distinct = (names: Iterable<string>): string[] => [...new Set(names)];
 
-/** Group cells as names: blanks become "No group", unless no row has a group at all. */
+/**
+ * Group cells as names, for graphs that show every point: blanks become "No group",
+ * unless no row has a group at all. Graphs that compare groups leave such rows out.
+ */
 export const nameGroups = (cells: readonly string[]): string[] =>
   (cells.some(Boolean) ? cells.map((c) => c || 'No group') : [...cells]);
 
@@ -45,7 +48,8 @@ export function resolveSeries(names: readonly string[], settings: SeriesSettings
     const at = settings.order.indexOf(name);
     return at < 0 ? settings.order.length + all.indexOf(name) : at;
   };
-  return all.map((name, slot) => {
+  return all.map((name, i) => {
+    const slot = style.slots?.get(name) ?? i;
     const own = seriesStyle(settings, name);
     return {
       name, slot,
@@ -56,6 +60,26 @@ export function resolveSeries(names: readonly string[], settings: SeriesSettings
       hidden: own.hidden
     };
   }).sort((a, b) => place(a.name) - place(b.name));
+}
+
+/**
+ * Gives each group of a figure one colour place, whatever graph it is in. A graph
+ * that shares no group with those before it starts from the first colour again.
+ */
+export function shareSlots(panels: readonly (readonly string[])[]): Map<string, number> {
+  const slots = new Map<string, number>();
+  for (const names of panels) {
+    const known = names.some((n) => slots.has(n));
+    const used = new Set(slots.values());
+    distinct(names).forEach((name, i) => {
+      if (slots.has(name)) return;
+      let slot = i;
+      if (known) while (used.has(slot)) slot += 1;
+      used.add(slot);
+      slots.set(name, slot);
+    });
+  }
+  return slots;
 }
 
 /** Changes how one group looks or what it is called. */

@@ -1,15 +1,15 @@
 import { Copy, Link2, Plus, Star, Trash2 } from 'lucide-react';
 import { Tabs } from 'radix-ui';
-import { type ReactNode, useMemo } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { inspectors } from '@charts/inspectors';
 import { chartFor } from '@charts/registry';
-import type { BaseResult, Description, Panel } from '@core/chart/contract';
+import type { BaseResult, Description, Panel, StatTable } from '@core/chart/contract';
 import { type ComposedFigure, panelLetter } from '@core/figure/compose';
 import { findPreset, GENERAL_SIZES, JOURNALS } from '@core/figure/journals';
 import type { Figure } from '@core/figure/types';
 import type { NumberFormat } from '@core/format/numbers';
 import { formatInterval, formatPLabel } from '@core/format/numbers';
-import { type FigureStyle, type PaletteId, PALETTES, usesPatterns } from '@core/style';
+import { type FigureStyle, type PaletteId, PALETTES, textSizes, usesPatterns } from '@core/style';
 import { FONT_FAMILIES, FONTS } from '@core/text/fonts';
 import { plainText } from '@core/text/rich';
 import { duplicatePanel, removePanel } from '@app/store/actions';
@@ -43,7 +43,7 @@ export function Inspector({ figure, composed, onResize }: { figure: Figure; comp
           {TABS.map((t) => <Tabs.Trigger key={t.id} value={t.id}>{t.label}</Tabs.Trigger>)}
         </Tabs.List>
         <FocusProvider value={focus}>
-          <Tabs.Content value="graph" className="tab">{panel ? <GraphTab panel={panel} result={composed.results.get(panel.id)} style={figure.style} /> : <Nothing />}</Tabs.Content>
+          <Tabs.Content value="graph" className="tab">{panel ? <GraphTab panel={panel} result={composed.results.get(panel.id)} style={composed.style} /> : <Nothing />}</Tabs.Content>
           <Tabs.Content value="style" className="tab"><StyleTab figure={figure} /></Tabs.Content>
           <Tabs.Content value="page" className="tab"><PageTab figure={figure} /></Tabs.Content>
           <Tabs.Content value="results" className="tab">{panel ? <ResultsTab key={panel.id} panel={panel} result={composed.results.get(panel.id)} style={figure.style} /> : <Nothing />}</Tabs.Content>
@@ -68,7 +68,7 @@ function GraphTab({ panel, result, style }: { panel: Panel; result: BaseResult |
   const dataset = useEditor(currentDataset);
   if (!Panel || !result || !dataset) return null;
   return (
-    <div key={panel.id}>
+    <div key={panel.id} data-long>
       <div className="tab-title"><h2>{chart.name}</h2></div>
       <Panel spec={panel.spec} set={(patch: object) => editSpec(patch as Record<string, unknown>, panel.id)} result={result} style={style} dataset={dataset} mapping={panel.mapping} chart={chart} />
       <Section title="Title and note" targets={['panel']} defaultOpen={false}>
@@ -169,6 +169,10 @@ function PageTab({ figure }: { figure: Figure }) {
     const [moved] = f.panels.splice(at, 1);
     if (moved) f.panels.splice(at + by, 0, moved);
   });
+  const { style } = figure;
+  // Notes and tick labels are smaller than the rest, and they have to meet the rules as well.
+  const least = preset?.journal.minTextPt;
+  const fits = least && textSizes(style).small < least ? Math.ceil((least / 0.9) * 2) / 2 : null;
   const options = [
     ...GENERAL_SIZES.map((s) => ({ value: `general:${s.id}`, label: `${s.label}, ${s.widthMm} mm` })),
     ...JOURNALS.flatMap((j) => j.sizes.map((s) => ({ value: `${j.id}:${s.id}`, label: `${j.name}: ${s.label}, ${s.widthMm} mm` }))),
@@ -182,6 +186,9 @@ function PageTab({ figure }: { figure: Figure }) {
           set(found ? { preset: id, widthMm: found.widthMm } : { preset: 'custom' });
         }} />
         <NumberField label="Width" suffix="mm" min={20} max={1200} step={1} value={page.widthMm} onChange={(v) => { if (v !== null) set({ widthMm: v, preset: 'custom' }); }} />
+        {fits !== null && fits > style.fontSize && (
+          <div className="field-row"><Button onClick={() => editFigure('Change text size', (f) => { f.style.fontSize = fits; })}>Set text to {fits} pt</Button></div>
+        )}
         {preset && (
           <div className="journal">
             <p>
@@ -249,23 +256,34 @@ function ResultsTab({ panel, result, style }: { panel: Panel; result: BaseResult
   if (!description) return <div className="nothing"><p>Results appear here once the graph has data.</p></div>;
   return (
     <div className="results">
-      {description.tables.map((t, i) => (
-        <section key={`${t.title}${i}`} className="result-table">
-          <header><h3>{plainText(t.title)}</h3><IconButton label="Copy table" side="left" icon={<Copy size={13} />} onClick={() => copy([t.columns, ...t.rows].map((r) => r.map(plainText).join('\t')).join('\n'), 'Table')} /></header>
-          <div className="table-scroll">
-            <table>
-              {t.columns.some(Boolean) && <thead><tr>{t.columns.map((c, k) => <th key={k} scope="col">{plainText(c)}</th>)}</tr></thead>}
-              <tbody>{t.rows.map((r, k) => <tr key={k}>{r.map((c, n) => (n === 0 ? <th key={n} scope="row">{plainText(c)}</th> : <td key={n}>{plainText(c)}</td>))}</tr>)}</tbody>
-            </table>
-          </div>
-          {t.note && <p className="field-help">{plainText(t.note)}</p>}
-        </section>
-      ))}
       <Prose title="For the methods section" text={plainText(description.methods)} />
       <Prose title="Figure legend" text={plainText(description.legend)} />
+      {description.tables.map((t, i) => <ResultTable key={`${t.title}${i}`} table={t} />)}
       <Prose title="Text alternative" text={plainText(description.alt)} note="Describes the figure to readers who cannot see it." />
       <Hint>Check any text before you use it. It describes what the app did, not your study.</Hint>
     </div>
+  );
+}
+
+const ROWS_SHOWN = 10;
+
+function ResultTable({ table: t }: { table: StatTable }) {
+  const [all, setAll] = useState(false);
+  // One or two rows more are not worth a button.
+  const long = t.rows.length > ROWS_SHOWN + 2;
+  const rows = long && !all ? t.rows.slice(0, ROWS_SHOWN) : t.rows;
+  return (
+    <section className="result-table">
+      <header><h3>{plainText(t.title)}</h3><IconButton label="Copy table" side="left" icon={<Copy size={13} />} onClick={() => copy([t.columns, ...t.rows].map((r) => r.map(plainText).join('\t')).join('\n'), 'Table')} /></header>
+      <div className="table-scroll">
+        <table>
+          {t.columns.some(Boolean) && <thead><tr>{t.columns.map((c, k) => <th key={k} scope="col">{plainText(c)}</th>)}</tr></thead>}
+          <tbody>{rows.map((r, k) => <tr key={k}>{r.map((c, n) => (n === 0 ? <th key={n} scope="row">{plainText(c)}</th> : <td key={n}>{plainText(c)}</td>))}</tr>)}</tbody>
+        </table>
+      </div>
+      {long && <Button variant="quiet" onClick={() => setAll(!all)}>{all ? 'Show fewer rows' : `Show all ${t.rows.length} rows`}</Button>}
+      {t.note && <p className="field-help">{plainText(t.note)}</p>}
+    </section>
   );
 }
 

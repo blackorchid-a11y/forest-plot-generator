@@ -4,7 +4,7 @@ const reactHooks = require('eslint-plugin-react-hooks');
 module.exports = tseslint.config(
   { ignores: ['.claude/**', 'node_modules/**', 'dist/**', 'out/**', 'gallery-output/**'] },
   {
-    files: ['src/**/*.{ts,tsx}', 'test/**/*.{ts,tsx}', 'e2e/**/*.ts', '*.mts'],
+    files: ['src/**/*.{ts,tsx}', 'test/**/*.{ts,tsx}', 'e2e/**/*.mjs', 'tools/**/*.mjs', '*.mts'],
     extends: [...tseslint.configs.recommended],
     plugins: { 'react-hooks': reactHooks },
     rules: {
@@ -14,6 +14,10 @@ module.exports = tseslint.config(
       eqeqeq: ['error', 'always', { null: 'ignore' }],
       'no-console': ['error', { allow: ['error', 'warn'] }]
     }
+  },
+  {
+    files: ['tools/**/*.mjs'],
+    rules: { 'no-console': 'off' }
   },
   {
     // The drawing and statistics must run anywhere: no DOM, no Node, no app code.

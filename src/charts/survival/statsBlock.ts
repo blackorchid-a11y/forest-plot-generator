@@ -209,7 +209,7 @@ export function blockNotes(block: Block): string[] {
   const table = block.columns.map((c) => {
     const reference = c.cells.indexOf(REFERENCE);
     const title = reference < 0 ? heading(c, block.interval) : `${c.name} vs ${block.names[reference]!} (${block.interval.replace(' ', FIXED)})`;
-    const cells = c.cells.flatMap((cell, g) => (g === reference ? [] : [`${block.names[g]!} ${cell.replace(/ /g, FIXED)}`]));
+    const cells = c.cells.flatMap((cell, g) => (g === reference ? [] : [`${block.names[g]!}${FIXED}${cell.replace(/ /g, FIXED)}`]));
     return `${title}: ${cells.join('; ')}.`;
   });
   return [...table, ...(block.lines.length ? [`${together(block.lines.join('; '))}.`] : [])];

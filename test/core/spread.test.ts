@@ -11,6 +11,10 @@ describe('labels above each other', () => {
     expect(spreadLabels([{ at: 50, height: 10 }, { at: 50, height: 10 }], 0, 100)).toEqual([45, 55]);
   });
 
+  it('that share one wish keep the order of their places', () => {
+    expect(spreadLabels([99, 98, 97].map((at) => ({ at, height: 10 })), 0, 100)).toEqual([95, 85, 75]);
+  });
+
   it('are kept within the bounds, or given up', () => {
     expect(spreadLabels([{ at: 2, height: 10 }, { at: 99, height: 10 }], 0, 100)).toEqual([5, 95]);
     expect(spreadLabels([{ at: 2, height: 60 }, { at: 99, height: 60 }], 0, 100)).toBeNull();

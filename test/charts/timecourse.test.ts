@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { PointTest } from '@charts/timecourse/analysis';
-import { spread } from '@charts/shared/room';
 import { timecourse } from '@charts/timecourse';
 import { timeCompute, type TimeResult } from '@charts/timecourse/compute';
 import { timeRoles, type TimeSpec, timeSpec } from '@charts/timecourse/spec';
@@ -211,7 +210,7 @@ describe('time course: words', () => {
     const { methods, legend, tables } = words(reference.three, { missing: 'complete', versus: 'control', auc: 'total', within: true });
     for (const part of ['mixed analysis of variance', 'Greenhouse–Geisser', '22 subjects with complete data and left out 5', 'Each group was compared with Arm 1 at each time with Welch’s t test',
       'Holm’s method (each group on its own)', 'trapezoidal rule', 'P < 0.05']) expect(methods).toContain(part);
-    expect(legend).toContain('standard error');
+    expect(legend).toContain('95% confidence interval');
     expect(legend).toContain('Arm 3 vs baseline (paired t test, Holm-adjusted)');
     expect(words(reference.three, { versus: 'control', markAll: true }).legend).toMatch(/\* Arm 2 vs Arm 1; † Arm 3 vs Arm 1/);
     expect(tables.map((t) => t.title)).toEqual([
@@ -224,14 +223,5 @@ describe('time course: words', () => {
     const { tables, methods } = words(reference.two, { change: 'percent' });
     expect(tables[0]!.title).toBe('Change from baseline, %');
     expect(methods).toContain('percentage changes from each subject’s own value at baseline');
-  });
-});
-
-describe('spread', () => {
-  it('moves things apart as little as possible and within the limits', () => {
-    expect(spread([10, 50], [10, 10], 0, 100)).toEqual([10, 50]);
-    expect(spread([48, 50], [10, 10], 0, 100)).toEqual([44, 54]);
-    expect(spread([99, 98, 97], [10, 10, 10], 0, 100)).toEqual([95, 85, 75]);
-    expect(spread([1, 2], [10, 10], 0, 15)).toBeNull();
   });
 });

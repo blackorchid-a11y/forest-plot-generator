@@ -108,6 +108,9 @@ export function rocCompute(table: TableView, spec: RocSpec): RocResult {
   }));
   if (outcomes.blank) warn(`${outcomes.blank} ${outcomes.blank === 1 ? 'row does' : 'rows do'} not say whether the patient has the disease and ${outcomes.blank === 1 ? 'is' : 'are'} left out.`);
 
+  const loose = groupNames.length ? table.rows.filter((r) => !r.text('group')).length : 0;
+  if (loose && by !== 'markers') warn(`${loose} ${loose === 1 ? 'row has' : 'rows have'} no group and ${loose === 1 ? 'is' : 'are'} left out.`);
+
   const chosen = Math.max(0, markers.indexOf(spec.marker));
   const definitions = by === 'markers' ? markers.map((marker, m) => ({ name: marker, m, group: '' }))
     : by === 'groups' ? groupNames.map((group) => ({ name: group, m: chosen, group }))

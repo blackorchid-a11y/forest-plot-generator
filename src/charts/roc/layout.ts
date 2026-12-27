@@ -17,7 +17,7 @@ const MAX_SIDE = 285;
 const GAP = 6;
 /** Below this a curve can no longer be read. */
 const MIN_SIDE = 56;
-const GUIDE = '#8A929B';
+const GUIDE = '#8F8F8F';
 const NO_LEGEND: RocLegend = { width: 0, height: 0, nodes: [] };
 
 interface Fraction {

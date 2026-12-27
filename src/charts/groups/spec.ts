@@ -3,7 +3,7 @@ import { SPREADS, SUBJECT_ALIASES } from '@charts/shared/reading';
 import { seriesField } from '@core/chart/series';
 import type { RoleDef } from '@core/data/dataset';
 import { LOWER, UPPER } from '@core/meta/roles';
-import { LEGEND_POSITIONS } from '@core/legend';
+import { legendField } from '@core/legend';
 import { axisField, bool, type Infer, list, num, object, oneOf, optionalColor, optionalNum, str } from '@core/spec';
 
 export const INPUTS = ['long', 'wide', 'summary'] as const;
@@ -75,7 +75,7 @@ export const groupsSpec = object({
   color: optionalColor(),
   fill: oneOf(['auto', 'solid', 'light', 'outline'] as const, 'auto'),
   barWidth: num(1, { min: 0.4, max: 1.4 }),
-  legend: oneOf(LEGEND_POSITIONS.map((p) => p.value), 'top')
+  legend: legendField('top')
 });
 export type GroupsSpec = Infer<typeof groupsSpec>;
 

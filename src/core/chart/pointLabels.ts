@@ -36,6 +36,8 @@ const TOO_MUCH = 30;
 const DROPPED_COST = 60;
 /** Orders to try; the labels that found no good place go first in the next one. */
 const ROUNDS = 6;
+/** So many names in a row without a place mean that there is no room for the rest either. */
+const FULL = 100;
 const DISTANCES = [0, 0.6, 1.2, 1.9, 2.7];
 
 /** Marks by place, so that a box only looks at those near it. */
@@ -67,7 +69,9 @@ class Grid {
       const dy = m.y - Math.max(box.y, Math.min(m.y, box.y + box.height));
       const depth = m.r - Math.hypot(dx, dy);
       if (m.r <= 1) found += depth > 0 ? LINE_COST : 0;
-      else if (depth > 0.2) found += POINT_COST * (0.4 + 0.6 * Math.min(1, depth / Math.min(m.r, box.height / 2))) * (m.r > box.height / 2 ? 1.5 : 1);
+      // On a large bubble a name reads as that bubble's.
+      else if (depth > 0.2 && m.r > box.height / 2) return TOO_MUCH;
+      else if (depth > 0.2) found += POINT_COST * (0.4 + 0.6 * Math.min(1, depth / Math.min(m.r, box.height / 2)));
       else if (depth > -CLOSE) found += POINT_COST * 0.4 * (1 + depth / CLOSE);
       if (found >= TOO_MUCH) return found;
     }
@@ -83,6 +87,28 @@ class Grid {
       }
     }
     return found.size * POINT_COST * 0.6;
+  }
+}
+
+/** Places that are taken, so that a new one is only compared with those near it. */
+class Taken {
+  private cells = new Map<string, Rect[]>();
+  private static readonly SIZE = 24;
+  private *keys({ x, y, width, height }: Rect, margin = 0): Generator<string> {
+    const at = (v: number) => Math.floor(v / Taken.SIZE);
+    for (let i = at(x - margin); i <= at(x + width + margin); i += 1) for (let j = at(y - margin); j <= at(y + height + margin); j += 1) yield `${i},${j}`;
+  }
+
+  add(box: Rect): void {
+    for (const key of this.keys(box)) {
+      const cell = this.cells.get(key);
+      if (cell) cell.push(box); else this.cells.set(key, [box]);
+    }
+  }
+
+  some(box: Rect, margin: number, test: (t: Rect) => boolean): boolean {
+    for (const key of this.keys(box, margin)) if (this.cells.get(key)?.some(test)) return true;
+    return false;
   }
 }
 
@@ -102,14 +128,21 @@ export function placeLabels(
   const height = capHeight + font.size * 0.32;
   const shift = centreShift(font);
   const grid = new Grid(marks);
-  const holds = (box: Rect, m: Mark) => m.x > box.x - 1 && m.x < box.x + box.width + 1 && m.y > box.y - 1 && m.y < box.y + box.height + 1;
+  const holds = (box: Rect, m: { x: number; y: number }) => m.x > box.x - 1 && m.x < box.x + box.width + 1 && m.y > box.y - 1 && m.y < box.y + box.height + 1;
 
   const attempt = (order: readonly number[]) => {
-    const taken: Rect[] = [...blocked];
-    const leaders: Mark[] = [];
+    const taken = new Taken();
+    for (const box of blocked) taken.add(box);
+    const leaders = new Taken();
     const placed: PlacedLabel[] = [];
     const costs = new Map<number, number>();
+    let failed = 0;
     for (const index of order) {
+      // The graph is full, and going on for thousands of names would take seconds.
+      if (failed > FULL) {
+        costs.set(index, DROPPED_COST);
+        continue;
+      }
       const point = requests[index]!;
       const width = measureText(point.label, font);
       let best: { cost: number; box: Rect; anchor: PlacedLabel['anchor']; x: number; leader: PlacedLabel['leader'] } | null = null;
@@ -121,13 +154,13 @@ export function placeLabels(
           const cy = point.y + dy * (gap * diagonal + height / 2);
           const box = { x: cx - width / 2, y: cy - height / 2, width, height };
           if (box.x < plot.x + 1 || box.x + width > plot.x + plot.width - 1 || box.y < plot.y + 0.5 || box.y + height > plot.y + plot.height - 0.5) continue;
-          if (taken.some((t) => box.x < t.x + t.width + 1.2 && t.x < box.x + width + 1.2 && box.y < t.y + t.height + 0.4 && t.y < box.y + height + 0.4)) continue;
-          if (leaders.some((m) => holds(box, m))) continue;
+          if (taken.some(box, 1.2, (t) => box.x < t.x + t.width + 1.2 && t.x < box.x + width + 1.2 && box.y < t.y + t.height + 0.4 && t.y < box.y + height + 0.4)) continue;
+          if (leaders.some(box, 1, (m) => holds(box, m))) continue;
           const x = dx > 0 ? box.x : dx < 0 ? box.x + width : cx;
           const leader: PlacedLabel['leader'] = distance
             ? [point.x + dx * point.r * diagonal, point.y + dy * point.r * diagonal, dx ? x - dx * 1.2 : x, dx ? cy : cy - (dy * height) / 2] : null;
           const path = leader ? along(leader) : [];
-          if (path.some((m) => taken.some((t) => holds(t, m)))) continue;
+          if (path.some((m) => taken.some({ x: m.x, y: m.y, width: 0, height: 0 }, 1, (t) => holds(t, m)))) continue;
           const cost = grid.cost(box, point) + grid.crossed(path, point) + k * 0.4 + distance * 0.5;
           if (!best || cost < best.cost) best = { cost, box, anchor: dx > 0 ? 'start' : dx < 0 ? 'end' : 'middle', x, leader };
         }
@@ -136,12 +169,14 @@ export function placeLabels(
       }
       if (!best || best.cost >= TOO_MUCH) {
         costs.set(index, DROPPED_COST);
+        failed += 1;
         continue;
       }
+      failed = 0;
       costs.set(index, best.cost);
       const { box, anchor, x, leader } = best;
-      taken.push(box);
-      if (leader) leaders.push(...along(leader));
+      taken.add(box);
+      if (leader) for (const { x: px, y: py } of along(leader)) leaders.add({ x: px, y: py, width: 0, height: 0 });
       placed.push({ index, anchor, x, y: box.y + height / 2 + shift, leader });
     }
     return { placed, costs, total: [...costs.values()].reduce((a, b) => a + b, 0) };

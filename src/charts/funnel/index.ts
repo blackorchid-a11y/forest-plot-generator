@@ -17,6 +17,8 @@ export const funnel: ChartModule<FunnelSpec, FunnelResult> = {
   roles: funnelRoles,
   recognise: (headers, body, spec) => recogniseStudies(headers, body, spec, STUDY_INPUTS),
   compute: funnelCompute,
+  compact: true,
+  coloured: (r) => r.groups,
   layout: funnelLayout,
   describe: funnelDescribe,
   editText: (spec, path, value) => ({ ...spec, groups: editSeries(spec.groups, path, value) ?? spec.groups }),

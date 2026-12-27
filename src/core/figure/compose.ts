@@ -1,9 +1,10 @@
+import { shareSlots } from '../chart/series';
 import type { AnyChart, BaseResult, ChartType, Insets, LayoutContext, Panel, PanelLayout } from '../chart/contract';
 import { type Dataset, viewTable } from '../data/dataset';
 import { spellingIssues } from '../data/spelling';
 import { group, rect, text } from '../scene/build';
 import { mm, type Scene, type SceneNode } from '../scene/types';
-import { textSizes } from '../style';
+import { type FigureStyle, textSizes } from '../style';
 import { lineHeight, lineMetrics, measureText, wrapText } from '../text/measure';
 import type { Figure } from './types';
 
@@ -59,6 +60,8 @@ export interface ComposedFigure {
   results: Map<string, BaseResult>;
   /** Panel id -> compromises the layout made. */
   warnings: Map<string, string[]>;
+  /** The look of the figure as it was drawn. */
+  style: FigureStyle;
 }
 
 interface Slot {
@@ -155,9 +158,15 @@ function emptyPanel(message: string, ctx: LayoutContext): PanelLayout {
   };
 }
 
+function colouredGroups(panel: Panel, datasets: readonly Dataset[], charts: ChartLookup): readonly string[] {
+  const result = computePanel(panel, datasets, charts);
+  return result.empty ? [] : charts(panel.type).coloured?.(result, panel.spec) ?? [];
+}
+
 /** Lays out a whole figure. */
 export function composeFigure(figure: Figure, datasets: readonly Dataset[], charts: ChartLookup): ComposedFigure {
-  const { style, page } = figure;
+  const { page } = figure;
+  const style = figure.panels.length > 1 ? { ...figure.style, slots: shareSlots(figure.panels.map((p) => colouredGroups(p, datasets, charts))) } : figure.style;
   const sizes = textSizes(style);
   const width = mm(page.widthMm);
   const margin = mm(page.marginMm);
@@ -244,6 +253,7 @@ export function composeFigure(figure: Figure, datasets: readonly Dataset[], char
     },
     panels: placed,
     results,
+    style,
     warnings: new Map(slots.map((slot, i) => [slot.panel.id, second[i]!.warnings ?? []]))
   };
 }

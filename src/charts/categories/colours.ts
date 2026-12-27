@@ -26,7 +26,7 @@ export function ramp(hex: string, count: number): string[] {
 export function diverging(left: string, right: string, count: number): string[] {
   const half = Math.floor(count / 2);
   const side = (hex: string) => Array.from({ length: half }, (_, i) => tint(hex, half === 1 ? 0.15 : (0.62 * i) / (half - 1)));
-  return [...side(left), ...(count % 2 ? ['#D9DDE1'] : []), ...side(right).reverse()];
+  return [...side(left), ...(count % 2 ? ['#DCDCDC'] : []), ...side(right).reverse()];
 }
 
 /** Colour of every category that is drawn. */

@@ -21,11 +21,14 @@ export function textCorners(node: TextNode, family: FontFamily): Corner[] {
 }
 
 const boxOf = (points: readonly Corner[]): Rect => {
-  const xs = points.map((p) => p[0]);
-  const ys = points.map((p) => p[1]);
-  const x = Math.min(...xs);
-  const y = Math.min(...ys);
-  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, y] of points) {
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
 };
 
 export function nodeBounds(node: SceneNode, family: FontFamily): Rect | null {
@@ -57,14 +60,7 @@ export function nodeBounds(node: SceneNode, family: FontFamily): Rect | null {
 
 export const unionAll = (boxes: readonly Rect[]): Rect | null => {
   if (!boxes.length) return null;
-  const x = Math.min(...boxes.map((b) => b.x));
-  const y = Math.min(...boxes.map((b) => b.y));
-  return {
-    x,
-    y,
-    width: Math.max(...boxes.map((b) => b.x + b.width)) - x,
-    height: Math.max(...boxes.map((b) => b.y + b.height)) - y
-  };
+  return boxOf(boxes.flatMap((b): Corner[] => [[b.x, b.y], [b.x + b.width, b.y + b.height]]));
 };
 
 const intersect = (a: Rect, b: Rect): Rect | null => {
@@ -86,7 +82,7 @@ export function collectText(nodes: readonly SceneNode[], family: FontFamily, dx 
   const out: PlacedText[] = [];
   for (const node of nodes) {
     if (node.kind === 'group') {
-      out.push(...collectText(node.children, family, dx + (node.dx ?? 0), dy + (node.dy ?? 0)));
+      for (const found of collectText(node.children, family, dx + (node.dx ?? 0), dy + (node.dy ?? 0))) out.push(found);
     } else if (node.kind === 'text' && node.text.trim()) {
       const corners = textCorners(node, family).map(([x, y]) => [x + dx, y + dy] as const);
       out.push({ node, corners, box: boxOf(corners) });

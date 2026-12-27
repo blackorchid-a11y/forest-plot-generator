@@ -3,8 +3,9 @@ import {
   type XAxisLayout, yAxisSize, type YAxisLayout
 } from '../axis/draw';
 import { type Domain, type DomainRequest, makeScale, resolveDomain, type Scale } from '../axis/scale';
-import { layoutLegend, type LegendEntry, type LegendLayout, type LegendPosition } from '../legend';
+import { layoutLegend, LEGEND_MOVED, type LegendEntry, type LegendLayout, type LegendPosition } from '../legend';
 import { group, line, rect, text } from '../scene/build';
+import { inkIn } from '../scene/ink';
 import type { Rect, SceneNode } from '../scene/types';
 import { lineHeight, measureText, wrapText } from '../text/measure';
 import type { Insets, LayoutContext, PanelLayout } from './contract';
@@ -227,7 +228,7 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
   const base = plot.y + plot.height;
 
   const back: SceneNode[] = [];
-  const gridLine = { stroke: '#DADDE1', strokeWidth: Math.max(0.35, style.axisWidth * 0.7) };
+  const gridLine = { stroke: '#DDDDDD', strokeWidth: Math.max(0.35, style.axisWidth * 0.7) };
   if (spec.y.kind === 'number' && spec.y.grid) {
     for (const t of y.ticks) back.push(line(plot.x, y.at(t), plot.x + plot.width, y.at(t), { ...gridLine, target: 'axis.y' }));
   }
@@ -280,7 +281,12 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
     };
     const [dx, dy] = place[position];
     front.push(group(legend.nodes, { dx, dy: Math.max(0, dy), target: 'legend' }));
-    if (inside) legendBox = { x: dx, y: dy, width: legend.width, height: legend.height };
+    if (inside) {
+      legendBox = { x: dx, y: dy, width: legend.width, height: legend.height };
+      // Grid and reference lines stop at the legend.
+      const air = sizes.body * 0.2;
+      if (style.background === 'white') front.splice(-1, 0, rect(dx - air, dy - air, legend.width + air * 2, legend.height + air * 2, { fill: '#FFFFFF', target: 'legend' }));
+    }
   }
   if (position === 'bottom' && legend.height) cursor += legend.height + LEGEND_GAP;
   noteLines.forEach((value, i) => {
@@ -296,11 +302,16 @@ export function layoutFrame(spec: FrameSpec, ctx: LayoutContext): Frame {
       height,
       insets: spec.square ? null : insets,
       plot,
+      legendCovers: legendBox !== null && inkIn([...data, ...unclipped], legendBox, plot),
       nodes: [...back, group(data, { clip: plot }), ...unclipped, ...front]
     })
   };
 }
 
-/** Widest label in a set, for sizing a margin that holds direct labels. */
-export const widestLabel = (labels: readonly string[], ctx: LayoutContext, size = ctx.sizes.body): number =>
-  Math.max(0, ...labels.map((l) => measureText(l, { family: ctx.style.font, size })));
+/** Draws a graph, and again with its legend above when the place chosen for it holds data. */
+export function withClearLegend<S extends { legend: LegendPosition }>(spec: S, draw: (spec: S) => PanelLayout): PanelLayout {
+  const first = draw(spec);
+  if (!first.legendCovers) return first;
+  const moved = draw({ ...spec, legend: 'top' });
+  return { ...moved, warnings: [LEGEND_MOVED, ...moved.warnings ?? []] };
+}

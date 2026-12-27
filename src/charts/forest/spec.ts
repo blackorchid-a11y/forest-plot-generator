@@ -68,7 +68,7 @@ export const forestSpec = object({
 
   colorMode: oneOf(COLOR_MODES, 'single'),
   color: optionalColor(),
-  mutedColor: color('#8A929B'),
+  mutedColor: color('#8F8F8F'),
   summaryColor: optionalColor(),
   sizeMode: oneOf(SIZE_MODES, 'weight'),
   marker: oneOf(['square', 'circle', 'diamond'] as const, 'square'),

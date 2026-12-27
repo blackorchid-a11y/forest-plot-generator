@@ -13,6 +13,8 @@ export const scatter: ChartModule<ScatterSpec, ScatterResult> = {
   gallery: scatterGallery,
   roles: scatterRoles,
   compute: scatterCompute,
+  compact: true,
+  coloured: (r) => r.groups,
   layout: scatterLayout,
   describe: scatterDescribe,
   editText: (spec, path, value) => ({ ...spec, groups: editSeries(spec.groups, path, value) ?? spec.groups })

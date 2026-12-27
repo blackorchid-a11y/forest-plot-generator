@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Eye, EyeOff } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { resolveSeries, type SeriesSettings, seriesStyle, styleSeries } from '@core/chart/series';
 import { type FigureStyle, seriesColor } from '@core/style';
@@ -34,6 +34,7 @@ export function SeriesList({ names, value, style, onChange, colors = true, hide 
             </span>
           )}
           <button type="button" className="item-name" aria-expanded={selected === s.name} onClick={() => setSelected(selected === s.name ? null : s.name)}>{s.label}</button>
+          <IconButton label="Rename" icon={<Pencil size={13} />} onClick={() => setSelected(selected === s.name ? null : s.name)} />
           <IconButton label="Move up" icon={<ArrowUp size={13} />} disabled={i === 0} onClick={() => move(i, -1)} />
           <IconButton label="Move down" icon={<ArrowDown size={13} />} disabled={i === all.length - 1} onClick={() => move(i, 1)} />
           {hide && (
@@ -42,7 +43,7 @@ export function SeriesList({ names, value, style, onChange, colors = true, hide 
           )}
           {selected === s.name && (
             <div className="item-details">
-              <TextField label="Call it" value={seriesStyle(value, s.name).label} placeholder={s.name} onChange={(label) => onChange(styleSeries(value, s.name, { label }))} />
+              <TextField label="Name in figure" value={seriesStyle(value, s.name).label} placeholder={s.name} onChange={(label) => onChange(styleSeries(value, s.name, { label }))} />
             </div>
           )}
         </li>

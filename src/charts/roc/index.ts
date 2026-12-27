@@ -13,6 +13,8 @@ export const roc: ChartModule<RocSpec, RocResult> = {
   gallery: rocGallery,
   roles: rocRoles,
   compute: rocCompute,
+  compact: true,
+  coloured: (r) => r.names,
   layout: rocLayout,
   describe: rocDescribe,
   editText: (spec, path, value) => {

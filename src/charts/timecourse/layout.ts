@@ -2,7 +2,7 @@ import type { Obstacle } from '@charts/shared/room';
 import { fittingTicks } from '@core/axis/draw';
 import { makeScale, resolveDomain, type Scale } from '@core/axis/scale';
 import type { LayoutContext, PanelLayout } from '@core/chart/contract';
-import { type CategoricalAxis, type Frame, layoutFrame, type NumericAxis } from '@core/chart/frame';
+import { type CategoricalAxis, type Frame, layoutFrame, type NumericAxis, withClearLegend } from '@core/chart/frame';
 import { resolveSeries, type Series, seriesLegend, seriesTarget } from '@core/chart/series';
 import { LEGEND_MOVED, type LegendEntry } from '@core/legend';
 import { group, line, rect } from '@core/scene/build';
@@ -24,7 +24,10 @@ const TIME_WIDTH = 150;
 /** With more times than this an axis with round numbers reads better than one with every time. */
 const MOST_TICKS = 14;
 
-export function timeLayout(result: TimeResult, spec: TimeSpec, ctx: LayoutContext): PanelLayout {
+export const timeLayout = (result: TimeResult, spec: TimeSpec, ctx: LayoutContext): PanelLayout =>
+  withClearLegend(spec, (s) => drawGraph(result, s, ctx));
+
+function drawGraph(result: TimeResult, spec: TimeSpec, ctx: LayoutContext): PanelLayout {
   const drawn = draw(result, spec, ctx);
   if (drawn) return drawn;
   const legend = spec.legend === 'none' || spec.legend === 'right' ? 'top' : spec.legend;
@@ -129,8 +132,8 @@ function draw(result: TimeResult, spec: TimeSpec, ctx: LayoutContext, packed = f
   };
   const placeOf = (frame: Frame, value: number | null, end: 'from' | 'to') => {
     const { plot } = frame;
-    // Nothing was measured before the first time or after the last, so such a period fills the axis to its end.
-    const outer = end === 'from' ? value === null || value <= places[0]! : value === null || value >= places.at(-1)!;
+    // Among evenly spaced times nothing comes before the first or after the last, so such a period fills the axis to its end.
+    const outer = result.even && (end === 'from' ? value === null || value <= places[0]! : value === null || value >= places.at(-1)!);
     if (outer && result.periods.some((p) => p[end] === value && p.from !== p.to)) return end === 'from' ? plot.x : plot.x + plot.width;
     if (value === null) return end === 'from' ? plot.x : plot.x + plot.width;
     return result.even ? plot.x + (plot.width / places.length) * (value + 0.5) : frame.x.clamp(value);
@@ -172,6 +175,7 @@ function draw(result: TimeResult, spec: TimeSpec, ctx: LayoutContext, packed = f
       left: Math.max(...points.map((p) => p.x), spec.y.grid ? frame.plot.x + frame.plot.width : 0, ...beside.map((s) => s.x + signSize(s, plan.turned).half)) + sizes.body * (found?.moved ? 1.6 : 0.45)
     };
   };
+  let below: ReturnType<typeof countTable> | undefined;
   const settle = () => {
     const plotHeight = Math.max(PLOT_HEIGHT.least, Math.min(PLOT_HEIGHT.most, ctx.width * PLOT_HEIGHT.share));
     const least = sizes.small * 0.6;
@@ -183,9 +187,10 @@ function draw(result: TimeResult, spec: TimeSpec, ctx: LayoutContext, packed = f
     let out!: { frame: Frame; plan: SignPlan; at: Places; names: ReturnType<typeof periodNames>; width: number };
     for (let pass = 0; pass < 10; pass += 1) {
       const first = result.even ? plotWidth / places.length / 2 : makeScale(resolveDomain({ ...(xAxisFor(plotWidth) as NumericAxis).request }), 0, plotWidth).clamp(places[0]!);
+      below = spec.showN ? countTable(result, series, xOf, first, ctx) : undefined;
       const frame: Frame = layoutFrame({
         x: xAxisFor(plotWidth), y: yAxis, legend: { entries, position: spec.legend }, notes, headroom: head, marginRight: right,
-        below: spec.showN ? countTable(result, series, xOf, first, ctx) : undefined
+        below
       }, { ...ctx, width: own, height, minInsets: own < ctx.width ? { ...ctx.minInsets, right: undefined } : ctx.minInsets });
       const at = placesIn(frame);
       const names = periodNames(periodsIn(frame).map((p) => ({ ...p, label: p.label })), frame.plot, ctx);
@@ -258,6 +263,8 @@ function draw(result: TimeResult, spec: TimeSpec, ctx: LayoutContext, packed = f
   if (frame.categorySize < 5) warnings.push('The names of the times are too small to read. Make the figure wider, or use times as numbers.');
   else if (frame.namesCut) warnings.push('Some names are shortened, because there is no room for them in full.');
   if (frame.legendMoved) warnings.push(LEGEND_MOVED);
+  const uncounted = below?.missing() ?? 0;
+  if (uncounted) warnings.push(`The number measured is left out at ${uncounted} ${uncounted === 1 ? 'time' : 'times'}, where it does not fit. Make the figure wider.`);
   const missing = signs.count - plan.placed.length;
   if (missing > 0) {
     warnings.push(plan.placed.length ? `Only ${plan.placed.length} of ${signs.count} signs fit above the time points, those with the smallest P values. The Results tab lists all.`

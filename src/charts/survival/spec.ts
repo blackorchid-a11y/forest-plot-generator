@@ -1,6 +1,6 @@
 import { seriesField } from '@core/chart/series';
 import type { RoleDef } from '@core/data/dataset';
-import { LEGEND_POSITIONS, type LegendPosition } from '@core/legend';
+import { legendField } from '@core/legend';
 import { axisField, bool, type Infer, list, num, object, oneOf, optionalNum, record, str } from '@core/spec';
 
 export const UNITS = ['hours', 'days', 'weeks', 'months', 'years'] as const;
@@ -10,8 +10,6 @@ const KINDS = ['survival', 'competing'] as const;
 const TESTS = ['logrank', 'gehan', 'tarone', 'peto'] as const;
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
 export type Corner = (typeof CORNERS)[number];
-
-const POSITIONS = LEGEND_POSITIONS.map((p) => p.value) as [LegendPosition, ...LegendPosition[]];
 
 export const survivalSpec = object({
   kind: oneOf(KINDS, 'survival'),
@@ -65,7 +63,7 @@ export const survivalSpec = object({
   tableLabels: oneOf(['name', 'color', 'key', 'both'] as const, 'name'),
 
   labels: oneOf(['auto', 'direct', 'legend'] as const, 'auto'),
-  legend: oneOf(POSITIONS, 'top'),
+  legend: legendField('top'),
 
   x: axisField(),
   /** Distance between the ticks of the time axis. */

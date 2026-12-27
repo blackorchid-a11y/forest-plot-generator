@@ -1,6 +1,6 @@
 import { seriesField } from '@core/chart/series';
 import type { RoleDef } from '@core/data/dataset';
-import { LEGEND_POSITIONS } from '@core/legend';
+import { legendField } from '@core/legend';
 import { axisField, bool, type Infer, num, object, oneOf, optionalNum, record, str } from '@core/spec';
 
 export const CURVES_BY = ['auto', 'markers', 'groups', 'both'] as const;
@@ -13,7 +13,6 @@ export const INTERVALS = ['delong', 'logit', 'hanley', 'bootstrap'] as const;
 /** Curves drawn at most: more than this cannot be told apart. */
 export const MAX_CURVES = 8;
 
-const legendPositions = LEGEND_POSITIONS.map((p) => p.value);
 
 export const rocSpec = object({
   /** The outcome that counts as disease, as written in the table; blank for automatic. */
@@ -56,7 +55,7 @@ export const rocSpec = object({
   showArea: bool(true),
   showInterval: bool(true),
   showAreaP: bool(false),
-  legend: oneOf(legendPositions, 'inside-bottom-right'),
+  legend: legendField('inside-bottom-right'),
   decimals: optionalNum({ min: 1, max: 4, integer: true }),
 
   axis: oneOf(['falsePositive', 'specificity'] as const, 'falsePositive'),

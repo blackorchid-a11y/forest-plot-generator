@@ -55,7 +55,7 @@ export function ForestInspector({ spec, set, result, style }: InspectorProps<For
         <SelectField label="I have" value={spec.input} options={INPUT_OPTIONS} onChange={chooseInput} />
         <SelectField<ForestMeasure> label="Measure" value={spec.measure}
           options={MEASURES_FOR[spec.input].map((m) => ({ value: m, label: MEASURE_NAMES[m].long }))} onChange={(measure) => set({ measure })} />
-        <TextField label="Call it" value={spec.measureLabel} placeholder={plainText(MEASURE_NAMES[spec.measure].short)} onChange={(measureLabel) => set({ measureLabel })} />
+        <TextField label="Name in figure" value={spec.measureLabel} placeholder={plainText(MEASURE_NAMES[spec.measure].short)} onChange={(measureLabel) => set({ measureLabel })} />
         {spec.input !== 'estimates' && (
           <>
             <TextField label="Group 1" value={spec.arm1} onChange={(arm1) => set({ arm1 })} />

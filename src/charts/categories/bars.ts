@@ -130,7 +130,7 @@ export function drawStacked(slots: Segment[][], stage: Stage, result: Categories
       const [left, right] = [stage.centres[i - 1]! + thickness / 2 + 0.6, stage.centres[i]! - thickness / 2 - 0.6];
       if (right - left < 1) continue;
       for (let k = 1; k < slots[i]!.length; k += 1) {
-        nodes.push(stage.line(left, stage.out(edges[i - 1]![k]!), right, stage.out(edges[i]![k]!), { stroke: '#8A939B', strokeWidth: 0.5, target: 'bars' }));
+        nodes.push(stage.line(left, stage.out(edges[i - 1]![k]!), right, stage.out(edges[i]![k]!), { stroke: '#8F8F8F', strokeWidth: 0.5, target: 'bars' }));
       }
     }
   }
@@ -138,7 +138,7 @@ export function drawStacked(slots: Segment[][], stage: Stage, result: Categories
   const reach = edges.map((e) => Math.min(stage.end, stage.out(e.at(-1)!)));
   return {
     nodes, reach, bars: reach.map((r, i) => [{ across: stage.centres[i]!, reach: r }]),
-    warnings: asked && missing ? [`${missing} ${missing === 1 ? 'part is' : 'parts are'} too small for ${missing === 1 ? 'its' : 'their'} number.`] : []
+    warnings: missing && (asked || nodes.some((n) => n.kind === 'text')) ? [`${missing} ${missing === 1 ? 'part is' : 'parts are'} too small for ${missing === 1 ? 'its' : 'their'} number.`] : []
   };
 }
 

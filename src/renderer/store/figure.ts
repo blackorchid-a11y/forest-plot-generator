@@ -75,6 +75,9 @@ export function exportChecks(figure: Figure, composed: ComposedFigure): Notice[]
   if (journal?.maxHeightMm && height > journal.maxHeightMm) {
     out.push({ severity: 'warning', message: `The figure is ${Math.round(height)} mm high; ${journal.name} allows ${journal.maxHeightMm} mm, legend included.` });
   }
+  if (!journal?.maxHeightMm && height > 235) {
+    out.push({ severity: 'warning', message: `The figure is ${Math.round(height)} mm high, and most journal pages hold about 235 mm. Bring its rows closer together, or divide it over two figures.` });
+  }
   if (figure.style.axisWidth < 0.25 || figure.style.dataWidth < 0.25) out.push({ severity: 'warning', message: 'Lines thinner than 0.25 pt can disappear in print.' });
   figure.panels.forEach((p, i) => {
     if (composed.results.get(p.id)?.empty) out.push({ severity: 'warning', message: `“${p.title || `Graph ${i + 1}`}” has no data and will be a blank space.` });

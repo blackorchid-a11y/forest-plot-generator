@@ -3,7 +3,7 @@ import { SPREADS, SUBJECT_ALIASES } from '@charts/shared/reading';
 import { seriesField } from '@core/chart/series';
 import type { RoleDef } from '@core/data/dataset';
 import { LOWER, UPPER } from '@core/meta/roles';
-import { LEGEND_POSITIONS } from '@core/legend';
+import { legendField } from '@core/legend';
 import { axisField, bool, type Infer, list, num, object, oneOf, optionalColor, optionalNum, str } from '@core/spec';
 
 export const INPUTS = ['long', 'wide', 'summary'] as const;
@@ -23,7 +23,7 @@ export const timeSpec = object({
   /** Time that changes are counted from; blank for the first. */
   baseline: str(),
 
-  centre: oneOf(CENTRES, 'meanSem'),
+  centre: oneOf(CENTRES, 'meanCi'),
   errors: oneOf(SHOW_ERRORS, 'bars'),
   /** On a log axis, use geometric means and compare ratios. */
   geometric: bool(true),
@@ -69,7 +69,7 @@ export const timeSpec = object({
   groups: seriesField(),
   /** Write the names at the end of the lines instead of in a legend. */
   direct: bool(false),
-  legend: oneOf(LEGEND_POSITIONS.map((p) => p.value), 'top')
+  legend: legendField('top')
 });
 export type TimeSpec = Infer<typeof timeSpec>;
 
