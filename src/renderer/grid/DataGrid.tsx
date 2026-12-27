@@ -102,7 +102,7 @@ export function DataGrid({ dataset, panel, roles, issues, reveal, onPasteTable, 
   const totalWidth = GUTTER + widths.reduce((a, b) => a + b, 0) + 44;
 
   const virtual = useVirtualizer({
-    count: rowCount, getScrollElement: () => scroller.current, estimateSize: () => ROW_HEIGHT, overscan: 12, paddingStart: HEADER_HEIGHT, scrollPaddingStart: HEADER_HEIGHT
+    count: rowCount, getScrollElement: () => scroller.current, estimateSize: () => ROW_HEIGHT, overscan: 12, paddingStart: HEADER_HEIGHT
   });
 
   const range: CellRange = {
@@ -111,8 +111,17 @@ export function DataGrid({ dataset, panel, roles, issues, reveal, onPasteTable, 
   };
   const wholeRows = columns.length > 0 && range.left === 0 && range.right === lastColumn && dragging.current !== 'cells';
 
+  /** Scrolls a row into view. Asks the table itself, because the virtualiser learns of a scroll only a frame later. */
+  const showRow = (row: number) => {
+    const node = scroller.current;
+    if (!node) return;
+    const top = row * ROW_HEIGHT;
+    const height = node.clientHeight - HEADER_HEIGHT;
+    if (top < node.scrollTop) node.scrollTop = top;
+    else if (top + ROW_HEIGHT > node.scrollTop + height) node.scrollTop = top + ROW_HEIGHT - height;
+  };
   const show = (spot: Spot) => {
-    virtual.scrollToIndex(spot.row, { align: 'auto' });
+    showRow(spot.row);
     const node = scroller.current;
     const left = lefts[spot.column];
     if (!node || left === undefined) return;
@@ -252,7 +261,7 @@ export function DataGrid({ dataset, panel, roles, issues, reveal, onPasteTable, 
     editDataset('Move rows', (d) => { start = moveRows(d, top, Math.min(bottom, d.rows.length - 1), target); }, {}, dataset.id);
     const size = Math.min(bottom, rows.length - 1) - top;
     select({ top: start, bottom: start + size, left: range.left, right: range.right });
-    virtual.scrollToIndex(start);
+    showRow(start);
   };
 
   // -------------------------------------------------------------- clipboard

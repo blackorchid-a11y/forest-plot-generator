@@ -60,19 +60,33 @@ test('working in the table and the figure', async (t) => {
     assert.equal(await d.text(1, 1), '14');
   });
 
+  await t.test('the active row is shown whole, also just after a scroll', async () => {
+    await d.cell(1, 0).click();
+    await page.evaluate(() => new Promise((heard) => {
+      document.querySelector('.grid').scrollTop = 23;
+      requestAnimationFrame(() => requestAnimationFrame(heard));
+    }));
+    // Both in one go: the second key must not bring back where the table was before the first.
+    const offsets = await page.evaluate(() => {
+      const grid = document.querySelector('.grid');
+      return ['', 'ArrowUp', 'ArrowDown'].map((key) => {
+        if (key) grid.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        return grid.scrollTop;
+      });
+    });
+    assert.deepEqual(offsets, [23, 0, 0]);
+    for (let i = 0; i < 25; i += 1) await page.keyboard.press('ArrowDown');
+    const [row, grid] = [await d.cell(25, 0).boundingBox(), await page.locator('.grid').boundingBox()];
+    assert.ok(row.y >= grid.y + 50 && row.y + row.height <= grid.y + grid.height, 'the row is inside the table');
+    await page.keyboard.press('ControlOrMeta+Home');
+    await d.until(() => page.evaluate(() => document.querySelector('.grid').scrollTop === 0), 'the top of the table');
+  });
+
   await t.test('rows move with the keyboard and with the mouse', async () => {
     await d.cell(0, 0).click();
     await page.keyboard.press('Alt+ArrowDown');
     assert.equal(await d.text(1, 0), 'Aldana 2009');
     await page.keyboard.press('ControlOrMeta+z');
-    const look = () => page.evaluate(() => JSON.stringify({ heads: [...document.querySelectorAll('[data-row-head]')].slice(0, 4).map((e) => e.getBoundingClientRect().y), scroll: document.querySelector('.grid').scrollTop, names: [0, 1, 2, 3].map((i) => document.querySelector(`#cell-${i}-0`)?.textContent), events: window.seen }));
-    await page.evaluate(() => {
-      window.seen = [];
-      for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'dragstart', 'blur', 'focus', 'resize', 'scroll', 'keydown']) {
-        window.addEventListener(type, (e) => window.seen.push([type, e.key ?? e.buttons ?? '', e.clientY ?? 0, e.target?.className?.toString?.().slice(0, 20) ?? 'window', document.querySelector('.grid').scrollTop].join(' ')), true);
-      }
-    });
-    const before = await look();
     const from = await page.locator('[data-row-head]').nth(0).boundingBox();
     const to = await page.locator('[data-row-head]').nth(2).boundingBox();
     await page.mouse.move(from.x + 12, from.y + 14);
@@ -80,9 +94,6 @@ test('working in the table and the figure', async (t) => {
     await page.mouse.move(to.x + 12, to.y + 5, { steps: 4 });
     await page.mouse.move(to.x + 12, to.y + to.height - 2, { steps: 4 });
     await page.mouse.up();
-    console.error(`DIAG-E ${JSON.stringify({ from, to })} BEFORE ${before} AFTER ${await look()}`);
-    await page.waitForTimeout(300);
-    console.error(`DIAG-E LATER ${await look()}`);
     assert.equal(await d.text(2, 0), 'Aldana 2009');
     await page.keyboard.press('ControlOrMeta+z');
     assert.equal(await d.text(0, 0), 'Aldana 2009');
