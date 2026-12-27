@@ -53,6 +53,8 @@ export function DataGrid({ dataset, panel, roles, issues, reveal, onPasteTable, 
   /** False once a cell's text was kept or dropped, so that losing focus does not keep it again. */
   const typing = useRef(false);
   const dragging = useRef<'cells' | 'rows' | null>(null);
+  /** An Alt shortcut was used and Alt is still down. */
+  const altUsed = useRef(false);
 
   const { columns, rows } = dataset;
   const rowCount = rows.length + SPARE_ROWS;
@@ -193,6 +195,7 @@ export function DataGrid({ dataset, panel, roles, issues, reveal, onPasteTable, 
     const step = (dr: number, dc: number) => {
       e.preventDefault();
       if (e.altKey && dr) {
+        altUsed.current = true;
         moveSelected(dr > 0 ? range.bottom + 2 : range.top - 1);
         return;
       }
@@ -232,6 +235,13 @@ export function DataGrid({ dataset, panel, roles, issues, reveal, onPasteTable, 
       // other composed input work as well.
       startEditing('', true);
     }
+  };
+
+  /** On Windows, Alt let go on its own shows the menu bar. Not after a shortcut that uses it. */
+  const altUp = (e: ReactKeyboardEvent) => {
+    if (e.key !== 'Alt') return;
+    if (altUsed.current) e.preventDefault();
+    altUsed.current = false;
   };
 
   const moveSelected = (before: number) => {
@@ -320,15 +330,25 @@ export function DataGrid({ dataset, panel, roles, issues, reveal, onPasteTable, 
       const spot = spotAt(e.clientX, e.clientY);
       if (spot && (spot.row !== active.row || spot.column !== active.column)) setActive(spot);
     } else {
-      const y = e.clientY - box.top + node.scrollTop - HEADER_HEIGHT;
-      const next = clamp(Math.round(y / ROW_HEIGHT), 0, rows.length);
-      setDrop(next >= range.top && next <= range.bottom + 1 ? null : next);
+      setDrop(dropAt(e.clientY));
     }
   };
-  const pointerUp = () => {
-    if (dragging.current === 'rows' && drop !== null) moveSelected(drop);
+  /** Where rows let go at this height would go, or null when that is where they are. */
+  const dropAt = (clientY: number) => {
+    const node = scroller.current!;
+    const y = clientY - node.getBoundingClientRect().top + node.scrollTop - HEADER_HEIGHT;
+    const next = clamp(Math.round(y / ROW_HEIGHT), 0, rows.length);
+    return next >= range.top && next <= range.bottom + 1 ? null : next;
+  };
+  const pointerCancel = () => {
     dragging.current = null;
     setDrop(null);
+  };
+  const pointerUp = (e: ReactPointerEvent) => {
+    // From the pointer, because the line on screen can be a moment behind it.
+    const to = dragging.current === 'rows' ? dropAt(e.clientY) : null;
+    pointerCancel();
+    if (to !== null) moveSelected(to);
   };
 
   const resize = (id: string, e: ReactPointerEvent) => {
@@ -421,8 +441,8 @@ export function DataGrid({ dataset, panel, roles, issues, reveal, onPasteTable, 
         <div
           ref={scroller} className="grid" role="grid" tabIndex={0} aria-label={`Data: ${dataset.name}`} aria-rowcount={rowCount + 1} aria-colcount={columns.length}
           aria-activedescendant={`cell-${active.row}-${active.column}`} aria-multiselectable
-          onKeyDown={keys} onCopy={(e) => copy(e, false)} onCut={(e) => copy(e, true)} onPaste={paste}
-          onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}
+          onKeyDown={keys} onKeyUp={altUp} onCopy={(e) => copy(e, false)} onCut={(e) => copy(e, true)} onPaste={paste}
+          onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel}
           onContextMenu={(e) => {
             const spot = (e.target as HTMLElement).closest('[data-cell],[data-row-head]') ? spotAt(e.clientX, e.clientY) : null;
             if (!spot) return;

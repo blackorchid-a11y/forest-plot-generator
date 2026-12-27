@@ -101,8 +101,7 @@ test('work is never lost', async (t) => {
     await saved(d, file);
     await d.type(0, 0, 'Lost work');
     await d.until(async () => (await read(copy)).includes('Lost work'), 'the recovery copy');
-    d.app.process().kill('SIGKILL');
-    await d.app.close().catch(() => {});
+    await d.crash();
 
     // Opening another file goes past the start screen, which offers it.
     d = await launch(folder, { files: [file] });

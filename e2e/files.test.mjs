@@ -47,8 +47,7 @@ test('saving, opening and recovering', async (t) => {
     await d.type(0, 0, 'Before the crash');
     const copy = join(folder, 'profile', 'recovery.json');
     await d.until(async () => (await readFile(copy, 'utf8').catch(() => '')).includes('Before the crash'), 'the recovery copy');
-    d.app.process().kill('SIGKILL');
-    await d.app.close().catch(() => {});
+    await d.crash();
     d = await launch(folder);
     await d.page.getByText('Your last work was not saved.').waitFor();
     await d.page.getByRole('button', { name: 'Restore it' }).click();

@@ -75,6 +75,12 @@ test('working in the table and the figure', async (t) => {
     assert.equal(await d.text(2, 0), 'Aldana 2009');
     await page.keyboard.press('ControlOrMeta+z');
     assert.equal(await d.text(0, 0), 'Aldana 2009');
+    // Let go in the same moment as the last movement.
+    await page.mouse.move(from.x + 12, from.y + 14);
+    await page.mouse.down();
+    await Promise.all([page.mouse.move(to.x + 12, to.y + to.height - 2), page.mouse.up()]);
+    await d.until(async () => (await d.text(2, 0)) === 'Aldana 2009', 'the row in its new place');
+    await page.keyboard.press('ControlOrMeta+z');
   });
 
   await t.test('copy, paste, fill down and clear work on ranges', async () => {

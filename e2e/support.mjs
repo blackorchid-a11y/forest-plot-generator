@@ -1,6 +1,7 @@
 // Drives the built app in a real window. On a machine without a display run
 // the tests under `xvfb-run -a`.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -65,6 +66,16 @@ export async function launch(folder, { profile = 'profile', files = [] } = {}) {
         if (Date.now() > end) assert.fail(`Never happened: ${what}`);
         await new Promise((r) => { setTimeout(r, 40); });
       }
+    },
+    /** Ends the app at once, as a crash or a power cut does. */
+    async crash() {
+      const process_ = app.process();
+      const gone = new Promise((r) => { process_.once('exit', r); });
+      // On Windows only the process itself would be killed, not the ones it started.
+      if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(process_.pid), '/T', '/F']);
+      else process_.kill('SIGKILL');
+      await gone;
+      await Promise.race([app.close().catch(() => {}), new Promise((r) => { setTimeout(r, 3000); })]);
     },
     async close({ expectProblems = false } = {}) {
       // exit() skips the question about unsaved work.
