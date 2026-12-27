@@ -311,15 +311,19 @@ export function tabulate(f: (x: number) => number, high: number): (x: number) =>
   };
 }
 
-/** Mean of f(s) where s is a pooled SD with `df` degrees of freedom, as a fraction of the true one. */
-export function averageOverSd(f: (s: number) => number, df: number): number {
+/**
+ * Mean of f(s) where s is a pooled SD with `df` degrees of freedom, as a
+ * fraction of the true one. Give the limits between which f is not 0, or a
+ * narrow f can fall between the nodes.
+ */
+export function averageOverSd(f: (s: number) => number, df: number, from = 0, to = Infinity): number {
   if (df === Infinity || df > 25000) return f(1);
   const logConstant = (df / 2) * Math.log(df / 2) - logGamma(df / 2) + Math.log(2);
   const density = (s: number) => Math.exp(logConstant + (df - 1) * Math.log(s) - (df * s * s) / 2);
   const spread = 1 / Math.sqrt(2 * df);
-  const low = Math.max(1e-10, 1 - 9 * spread);
-  const high = 1 + 9 * spread + (df < 6 ? 4 : 0);
-  return integrate((s) => density(s) * f(s), low, high, 3);
+  const low = Math.max(1e-10, 1 - 9 * spread, from);
+  const high = Math.min(1 + 9 * spread + (df < 6 ? 4 : 0), to);
+  return high > low ? integrate((s) => density(s) * f(s), low, high, 3) : 0;
 }
 
 const RANGE_END = 14;
@@ -340,7 +344,7 @@ function normalRangeCdf(q: number, k: number): number {
 /** Upper tail of the studentised range, for Tukey's test. */
 export function tukeyUpper(q: number, k: number, df: number): number {
   if (!(q > 0)) return 1;
-  return Math.min(1, Math.max(0, averageOverSd((s) => 1 - normalRangeCdf(q * s, k), df)));
+  return Math.min(1, Math.max(0, averageOverSd((s) => 1 - normalRangeCdf(q * s, k), df, 0, RANGE_END / q)));
 }
 
 /** The studentised range that is exceeded with probability 1 − p. */

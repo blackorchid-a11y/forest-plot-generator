@@ -63,11 +63,11 @@ export const gamesHowell = (groups: readonly Moments[], level = 0.95, pairs = al
   });
 
 /**
- * P(max |T| < t) for comparisons with one control, by the integral that
+ * P(max |T| > t) for comparisons with one control, by the integral that
  * defines it: the correlations are products of one number per group, so one
  * integral over the control's mean and one over the pooled SD are enough.
  */
-export function dunnettCdf(sizes: readonly number[], control: number, df: number): (t: number) => number {
+export function dunnettUpper(sizes: readonly number[], control: number, df: number): (t: number) => number {
   const lambda = sizes.filter((_, i) => i !== control).map((n) => Math.sqrt(n / (n + sizes[control]!)));
   const inside = (u: number) => integrate((z) => {
     let product = normalPdf(z);
@@ -78,8 +78,8 @@ export function dunnettCdf(sizes: readonly number[], control: number, df: number
     return product;
   }, -9, 9, 6);
   const table = tabulate(inside, END);
-  const at = (u: number) => (u >= END ? 1 : table(u));
-  return (t) => (t > 0 ? Math.min(1, averageOverSd((s) => at(t * s), df)) : 0);
+  const at = (u: number) => (u >= END ? 0 : 1 - table(u));
+  return (t) => (t > 0 ? Math.min(1, Math.max(0, averageOverSd((s) => at(t * s), df, 0, END / t))) : 1);
 }
 const END = 11;
 
@@ -88,15 +88,15 @@ export function dunnett(groups: readonly Moments[], control: number, level = 0.9
   const anova = oneWayAnova(groups);
   const pairs = againstControl(groups.length, control);
   if (!anova) return pairs.map(() => null);
-  const cdf = dunnettCdf(groups.map((g) => g.n), control, anova.df2);
+  const upper = dunnettUpper(groups.map((g) => g.n), control, anova.df2);
   let high = 4;
-  while (cdf(high) < level) high *= 2;
-  const critical = findRoot((t) => cdf(t) - level, 0, high, 1e-9);
+  while (upper(high) > 1 - level) high *= 2;
+  const critical = findRoot((t) => upper(t) - (1 - level), 0, high, 1e-9);
   return pairs.map(([a, b]) => {
     const difference = groups[b]!.mean - groups[a]!.mean;
     const se = Math.sqrt(anova.mse * (1 / groups[a]!.n + 1 / groups[b]!.n));
     const t = difference / se;
-    return { a, b, difference, low: difference - critical * se, high: difference + critical * se, statistic: t, df: anova.df2, p: Math.max(0, 1 - cdf(Math.abs(t))) };
+    return { a, b, difference, low: difference - critical * se, high: difference + critical * se, statistic: t, df: anova.df2, p: upper(Math.abs(t)) };
   });
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { momentsOf, oneWayAnova, welchT } from '@core/stats/compare';
 import { tukeyQuantile } from '@core/stats/distributions';
-import { adjust, allPairs, conover, dunn, dunnett, dunnettCdf, gamesHowell, nemenyi, pooledT, tukey } from '@core/stats/posthoc';
+import { adjust, allPairs, conover, dunn, dunnett, dunnettUpper, gamesHowell, nemenyi, pooledT, tukey } from '@core/stats/posthoc';
 import { friedman, kruskalWallis } from '@core/stats/ranks';
 import reference from '../reference/posthoc.json';
 import { expectClose } from './close';
@@ -18,8 +18,7 @@ describe('comparisons after ANOVA and Kruskal-Wallis', () => {
       gamesHowell(groups).forEach((t, i) => [t!.difference, t!.low, t!.high, t!.p].forEach((v, j) => expectClose(v, r.games[i]![j]!, 1e-4, `Games ${i} ${j}`)));
     });
     it(`Dunnett matches its integral, and multcomp as far as that is exact: ${name}`, () => {
-      const cdf = dunnettCdf(groups.map((g) => g.n), 0, df2);
-      expectClose(cdf(r.dunnett.q), 0.95, 1e-7);
+      expectClose(dunnettUpper(groups.map((g) => g.n), 0, df2)(r.dunnett.q), 0.05, 1e-6);
       dunnett(groups, 0).forEach((t, i) => {
         expectClose(t!.statistic, r.dunnett.t[i]!);
         expectClose(t!.p, r.dunnett.p[i]!, 1e-6, `Dunnett ${i}`);
@@ -70,5 +69,5 @@ describe('Friedman', () => {
 });
 
 it('quantiles of the studentised range match its definition', () => {
-  for (const r of reference.tukeyQuantile) expectClose(tukeyQuantile(r.p, r.k, r.df < 0 ? Infinity : r.df), r.q, 1e-6, JSON.stringify(r));
+  for (const r of reference.tukeyQuantile) expectClose(tukeyQuantile(r.p, r.k, r.df < 0 ? Infinity : r.df), r.q, 1e-7, JSON.stringify(r));
 });

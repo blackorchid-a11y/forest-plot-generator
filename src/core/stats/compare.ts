@@ -1,4 +1,4 @@
-import { averageOverSd, findRoot, fUpper, logGamma, quickNormalCdf, tQuantile, tTwoSided } from './distributions';
+import { averageOverSd, chiSquareUpper, findRoot, fUpper, logGamma, quickNormalCdf, tQuantile, tTwoSided } from './distributions';
 import { deviance, mean, median, sd, sum } from './summary';
 
 // Comparing means. Everything works from n, mean and SD, so it serves raw data
@@ -57,7 +57,15 @@ export const pairedT = (d: Moments, level = 0.95): MeanDifference | null => test
 // ------------------------------------------------------------- effect sizes
 
 /** P(T ≤ t) for a t statistic whose true standardised difference is `ncp`. */
-export const noncentralT = (t: number, df: number, ncp: number): number => averageOverSd((s) => quickNormalCdf(t * s - ncp), df);
+export function noncentralT(t: number, df: number, ncp: number): number {
+  if (t < 0) return 1 - noncentralT(-t, df, -ncp);
+  if (t === 0) return quickNormalCdf(-ncp);
+  // The normal probability goes from 0 to 1 while s goes from a to b.
+  const a = Math.max(0, (ncp - 9) / t);
+  const b = Math.max(0, (ncp + 9) / t);
+  if (df > 25000) return quickNormalCdf(t - ncp);
+  return averageOverSd((s) => quickNormalCdf(t * s - ncp), df, a, b) + chiSquareUpper(df * b * b, df);
+}
 
 export interface EffectSize {
   /** Cohen's d: the difference in units of the SD. */
