@@ -93,9 +93,11 @@ jobs:
         GH_TOKEN: ${{ github.token }}
       run: gh release upload "$RELEASE_TAG" dist/*Setup*.exe --clobber --repo "$GITHUB_REPOSITORY"
 
+  # On an Intel Mac, which makes both disk images. GitHub's Apple silicon machines
+  # can be out of stock for hours, and that must not hold up a release.
   build-macos:
     needs: check
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     permissions:
       contents: write
     steps:
@@ -139,13 +141,38 @@ jobs:
     - name: End-to-end tests of the packaged app
       timeout-minutes: 15
       env:
-        E2E_APP: ${{ github.workspace }}/dist/mac-arm64/Forest Plot Generator.app/Contents/MacOS/Forest Plot Generator
+        E2E_APP: ${{ github.workspace }}/dist/mac/Forest Plot Generator.app/Contents/MacOS/Forest Plot Generator
       run: npm run test:e2e
 
-    # Release runs only: Forest.Plot.Generator-<version>-arm64.dmg.
+    # Release runs only: Forest.Plot.Generator-<version>.dmg and -arm64.dmg.
     - name: Attach installer to the release
       if: env.RELEASE_TAG != ''
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
       run: gh release upload "$RELEASE_TAG" dist/*.dmg --clobber --repo "$GITHUB_REPOSITORY"
+
+  # The same tests on Apple silicon, which an Intel Mac cannot run. Nothing waits
+  # for this job, but look at its result before a release.
+  test-macos-arm:
+    needs: check
+    runs-on: macos-latest
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        ref: ${{ env.RELEASE_TAG }}
+
+    - uses: actions/setup-node@v5
+      with:
+        node-version: '24'
+
+    - run: npm ci
+    - run: npm run compile
+    - run: npx electron-builder --mac dir --arm64
+      env:
+        CSC_FOR_PULL_REQUEST: 'true'
+    - name: End-to-end tests of the packaged app
+      timeout-minutes: 15
+      env:
+        E2E_APP: ${{ github.workspace }}/dist/mac-arm64/Forest Plot Generator.app/Contents/MacOS/Forest Plot Generator
+      run: npm run test:e2e
