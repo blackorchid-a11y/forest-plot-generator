@@ -1,8 +1,10 @@
 # Dependencies
-node_modules/
+node_modules
 
 # Build output
 dist/
+out/
+gallery-output/
 releases/
 *.exe
 *.blockmap
@@ -29,3 +31,6 @@ npm-debug.log*
 # Temporary files
 *.tmp
 .cache/
+
+# Working copies of helpers
+.claude/worktrees/

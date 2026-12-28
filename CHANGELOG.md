@@ -5,6 +5,60 @@ All notable changes to the Forest Plot Generator will be documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0] - 2026-12-27
+
+The app has been rebuilt from the ground up. It now makes nine kinds of medical figure, and the
+interface, the drawing, the statistics and the exports are all new.
+
+### Added
+- **Eight more graph types** besides the forest plot. Each calculates its own statistics and comes with example data.
+  - *Funnel plot*: Egger, Begg, Harbord, Peters and PET-PEESE, trim-and-fill, and contours of significance.
+  - *Survival*: Kaplan-Meier, cumulative events and competing risks, number at risk, log-rank and Gray's tests, Cox and
+    Fine–Gray hazard ratios, medians, restricted mean survival and survival at chosen times.
+  - *ROC*: AUC with interval, DeLong comparison, partial AUC, confidence band, and cut-offs with sensitivity and specificity.
+  - *Group comparison*: bars, boxes, violins, dots and before–after lines, from single values or from means and SDs, with
+    parametric and rank tests, pairwise comparisons, brackets or letters.
+  - *Category bars*: grouped, stacked and centred bars from counts or from one row per patient, with intervals, tests and effect sizes.
+  - *Time course*: means, medians or single lines, tests at each time, repeated-measures ANOVA, change from baseline and area under the curve.
+  - *Scatter*: correlation, linear, quadratic and smooth fits, groups, bubbles, and Deming or Passing–Bablok regression.
+  - *Bland-Altman*: limits of agreement with intervals, ratios or percentages, changing bias, repeated measurements, and concordance.
+- **Forest plots from raw data**: events and totals (OR, RR, risk difference, Peto) or means and SDs (mean and standardised
+  difference), as well as published estimates. Inverse-variance, Mantel-Haenszel and Peto fixed effects; REML,
+  DerSimonian-Laird and Paule-Mandel random effects; Hartung-Knapp intervals, prediction interval, subgroup totals
+  and tests, P for interaction, leave-one-out and cumulative analyses, weights, direction labels, and any columns you like.
+- **The figure is the interface.** It stays on screen while you work, at its real size in millimetres. Click a part to open its
+  settings; double-click a text to change it.
+- **A proper data table**: paste from Excel, move with the keyboard, fill down, drag rows, add columns, leave rows out.
+- **One import for CSV, Excel and OpenDocument** with a preview, columns matched by name, and the right sheet and header row found for you.
+- **Undo and redo for everything**, automatic recovery after a crash, recent files, and a question before unsaved work is lost.
+- **Checks on what you type**: numbers that cannot be read, “<5” used as a number, names spelled in two ways, and intervals that look
+  mistyped are pointed out, never guessed.
+- **Several graphs in one figure** (panels A, B, C) with aligned axes and one colour for each group, and several figures in one project.
+- **Export to PDF and TIFF** besides PNG and SVG, at the exact size and resolution, with copying to the clipboard and a check for
+  text that is too small, wrong width and faint colours before you export.
+- **Journal sizes** for AHA, BMC, Cell Press, Elsevier, Frontiers, JAMA Network, Nature, PLOS, PNAS, Science and Springer, each with a link to the
+  publisher's own instructions.
+- **Results tab**: every number, a methods sentence and a figure legend to copy.
+- **Colour-blind-safe palettes** and a greyscale one with line and marker patterns, saved styles, decimal comma or raised point, and dark mode.
+
+### Changed
+- **New meta-analyses use a random-effects model (REML).** Projects from earlier versions keep the model they were saved with.
+- **I² is (Q − df)/Q for every model**, as in RevMan, so it always agrees with the test beside it.
+- **Ratios are drawn on a logarithmic axis** by default, and axes use round numbers that fit the data.
+- **Projects are saved as `.medfig`.** Projects from versions 2 and 3 (`.json`) open with their data, order, sections, colours, titles, axis and
+  pooling model, and take on the new look. The old files are never changed.
+- Text is measured with real font widths, so long names wrap instead of being cut off, and rows no longer overlap.
+- macOS 13 or later is needed. There is an installer for Intel Macs as well.
+
+### Fixed
+- The figure said “OR” whatever the measure was, and the sample size was typed in but never shown.
+- PNG files carried no resolution, and SVG files no physical size.
+- Large figures could fail to export.
+- The Mac app had a broken signature, so macOS could call a downloaded copy “damaged”.
+
+### Security
+- Electron 28, no longer supported, is replaced by Electron 45.
+
 ## [3.2.0] - 2026-10-11
 
 ### Added
